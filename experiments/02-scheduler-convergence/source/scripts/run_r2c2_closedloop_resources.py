@@ -133,7 +133,9 @@ def main():
             if r is not None:failures_by_n[r["samples"]]=(cell,r)
         local=[];attempted=set(failures_by_n);queue=[n for n in (40,160,1280) if n not in attempted]
         def aligned_design(cell,result):
-            data=list(base.csv.DictReader((cell/"observations.csv").open()));periods={};means={}
+            with (cell / "observations.csv").open(newline="", encoding="utf-8") as observations:
+                data = list(base.csv.DictReader(observations))
+            periods={};means={}
             for op in ("AS","AV"):
                 values=[int(x["actual_ticks"]) for x in data if x["operator"]==op]
                 p=next((p for p in range(1,len(values)//3+1) if values[p:]==values[:-p]),None)

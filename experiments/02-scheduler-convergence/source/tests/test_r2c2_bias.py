@@ -1,4 +1,10 @@
-import math,unittest
+import math
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 from paise.r2c2_bias import BIASES,LAMBDAS,ideal_confirm,summarize
 from paise.r2c2_feedback import EMAFeedback
 class BiasTests(unittest.TestCase):

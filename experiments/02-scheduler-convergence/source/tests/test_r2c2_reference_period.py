@@ -4,7 +4,7 @@ ROOT=Path(__file__).resolve().parents[1];sys.path[:0]=[str(ROOT/'scripts'),str(R
 import run_r2c2_closedloop as base
 class PeriodPolicy(unittest.TestCase):
  def check(self,as_cycle,av_cycle,expected,attempted=None):
-  with tempfile.TemporaryDirectory(prefix='reference-policy-unit-',dir=ROOT/'.work') as name:
+  with tempfile.TemporaryDirectory(prefix='reference-policy-unit-') as name:
    out=Path(name);cell=out/'synthetic';cell.mkdir()
    with (cell/'observations.csv').open('w',newline='') as f:
     w=base.csv.DictWriter(f,fieldnames=['operator','actual_ticks']);w.writeheader()
