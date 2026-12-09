@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "scope": "Evidence-driven copy translation caching; same data work, services, hardware and non-C events",
+  "source_model": "configs/models/gpt2_small.json",
+  "model": "gpt2_small",
+  "weights_dir": "data/weights/gpt2/607a30d783dfa663caf39e06633721c8d4cfcd7e",
+  "weights_sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+  "hardware": "configs/hardware/gpu_trace_512.json",
+  "seed": 7,
+  "input_length": 128,
+  "output_length": 16,
+  "batches": [
+    1
+  ],
+  "pim_kv_capacity": 1024,
+  "clock_tick_hz": 1200000000000,
+  "precision": "Unchanged FP16 storage, GPU FP32 accumulation, PIM logical FP16 lane accumulation",
+  "candidate_operators": [
+    "attention_scores",
+    "attention_values"
+  ],
+  "other_operators": "GPU",
+  "physical_mirror": "All arms maintain identical resident K/V mirrors, even while executing attention on GPU; all costs included",
+  "arms": [
+    {
+      "id": "C_on",
+      "A": true,
+      "B": false,
+      "C": true
+    },
+    {
+      "id": "C_off",
+      "A": true,
+      "B": false,
+      "C": false
+    }
+  ],
+  "A_assumptions": {
+    "provisional_only": true,
+    "production_contract_unchanged": true,
+    "management_granularity_bytes": 16384,
+    "mapping_entry_bytes": 16,
+    "table_copies_reserved": 2,
+    "sram_budget_bytes": 1048576,
+    "streaming_buffer_bytes": 65536,
+    "lookup_latency_cycles": 1,
+    "lookup_ports": 1,
+    "routed_fp16_lanes_per_cycle": 16,
+    "local_buffer_bytes_per_cycle": 64,
+    "clock": "existing GPU 1.2GHz",
+    "replaced": [
+      "standalone input layout",
+      "KV index preparation"
+    ],
+    "retained": [
+      "fused output reduction/layout",
+      "masked KV merge",
+      "all physical PIM transfers",
+      "canonical KV updates"
+    ],
+    "input_zero_fill_and_broadcast": "count full zeroed buffer, scatter lanes, source read and local buffer traffic"
+  },
+  "B_assumptions": {
+    "provisional_only": true,
+    "production_scheduler_unchanged": true,
+    "rule": "per-call R2C2: GPU iff eta*P0 >= G; otherwise PIM",
+    "static_control": "precompute the entire placement sequence from the same P0 and known context growth, eta=1; freeze it",
+    "smoothing": 0.8,
+    "window": 8,
+    "initial_eta": 1.0,
+    "initial_prediction_bias": 0,
+    "observations": "only completed chosen PIM operations, per layer and AS/AV state",
+    "prediction": "historical fixed-geometry service lookup plus current A/software transforms",
+    "control_cost": "explicit architectural GPU resource estimate; decision 32B read/8B write/8 vector ops; feedback (window+2)*8B read,24B write,window+12 vector ops; no host HIP latency",
+    "unobserved_device": "retain initial resource prediction; no oracle or forced PIM exploration"
+  },
+  "C_status": "explicit user permission for labelled exploratory fixture received 2026-11-05",
+  "service_model": {
+    "path": "/home/lizr/projects/PAISE/results/ablation-pilot-20261104/pim-service-reference-v2.json",
+    "sha256": "70361666cc1b2aa81e3543a62d658fd6b3dccf888ad718a4eebfa12de2a47bb7",
+    "rule": "maximum observed phase duration from old B1/B4 S128/O4 fixed physical geometry; bytes must match exactly",
+    "boundary": "new run has no live PIMSimulator; these are resource estimates, not newly measured PIM cycles",
+    "limitation": "old four-context row/queue samples are not a proof for every new context or placement history"
+  },
+  "metrics": [
+    "decode total",
+    "T/O",
+    "T/(B*O)",
+    "B*O/T",
+    "exclusive categories",
+    "A work units",
+    "B decisions and observations"
+  ],
+  "limits": {
+    "per_run_seconds": 1800,
+    "total_seconds": 14400,
+    "min_mem_available_mib": 768,
+    "max_parallel": 1,
+    "stop_on_failure": true
+  },
+  "expected_direction": "not specified; no tuning to paper speedups",
+  "separated_mechanisms": "A/B conditional effects at C=0 only; no claim of three-way interaction separation",
+  "formal_four_arm_completed": false,
+  "diagnostic_reason": "Natural unbiased primary pilot chose GPU exclusively; use a paired fixed PIM path to activate A without changing hardware or delays.",
+  "exploratory_fixture_only": true,
+  "paper_layout": false,
+  "placement_control": "Fixed AS/AV PIM in BOTH groups; this is not static PAISE scheduling",
+  "sampler_correction": "Existing argmax event retained once; output write becomes B*8 bytes",
+  "C_fixture": {
+    "management_granularity_bytes": 16384,
+    "mapping_entry_bytes": 16,
+    "control_metadata_bytes": 64,
+    "trigger_after_token": 2,
+    "copy_chunk_words": 64,
+    "lookup_ports": 1,
+    "lookup_latency_cycles": 1,
+    "local_buffer_bytes_per_cycle": 64,
+    "routed_fp16_lanes_per_cycle": 16,
+    "drain_check_cycles": 1,
+    "progress_update_cycles": 4,
+    "atomic_switch_cycles": 1,
+    "retire_metadata_cycles": 1,
+    "copy_descriptor_cycles": 16,
+    "read_first_latency_cycles": 50,
+    "write_first_latency_cycles": 34,
+    "copy_bandwidth_efficiency": 1.0,
+    "target": "One V0 grain containing first logical row, input position128; spare offset equals one full packed V image, preserving channel/bank/column fields",
+    "cost_scope": "Serialized incremental C work plus common mapping lookups; base math/KV/transfer already charged. HBM first latencies are model assumptions inherited from fixed INI, not newly measured migration",
+    "overlap": "none; no invented idle slots. Actual inflight wait0 after verified synchronous lease drain; drain control positive",
+    "capacity": "Same full spare V0 image reserved in C_on/C_off within unchanged physical memory budget; same logical KV1024",
+    "not_certified": "Not a native global PIM command allocator or user M3 target; no bank-balancing benefit is assigned"
+  },
+  "hypotheses": [
+    "C fixture preserves numerical output and padding/lane ownership under foreground updates",
+    "Copy/mirror/drain/control have positive measured simulated cost",
+    "Channel/bank preserving target does not improve frozen PIM kernel service; this is an overhead/consistency control, never paper C benefit proof"
+  ],
+  "copy_engine": "cached_per_grain_per_chunk",
+  "reused_C_off": "/home/lizr/projects/PAISE/results/ablation-research-20261105/c-fixture-01/cases/C_off",
+  "reuse_basis": "Only copy_step changes; C_off never calls it. Verify common event signatures, numerical arrays and capacities against the actual C_off run.",
+  "prior_prediction": {
+    "lookup_count_old": 1031,
+    "lookup_count_hypothesis": 23,
+    "lookup_latency_cycles_unchanged": 1,
+    "hypothesis_saved_ticks": 1008000,
+    "note": "Prediction from fewer actual immutable-table resolutions, not changed latency; must verify identical read/write/mirror work and all outputs"
+  }
+}

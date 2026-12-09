@@ -1,0 +1,17 @@
+{
+  "model": {
+    "name": "gpt2_small",
+    "layers": 12,
+    "hidden": 768,
+    "heads": 12,
+    "intermediate": 3072,
+    "vocab": 50257,
+    "max_sequence": 1024,
+    "architecture": "gpt2"
+  },
+  "data_kind": "deterministic_untrained_full_shape",
+  "source": "PAISE and standard model geometry",
+  "gpu_accumulation": "FP32",
+  "storage": "FP16",
+  "pim_lane_accumulation": "FP16"
+}

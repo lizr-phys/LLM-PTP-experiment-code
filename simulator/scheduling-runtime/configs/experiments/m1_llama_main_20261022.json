@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "scope": "User-selected fresh KV1024 Llama2 M1 batch comparison. Start only original S128/GPU512 condition; S512 and half GPU bandwidth are pending explicit scope answer. No extra KV4096 replay.",
+  "model": "llama2_7b",
+  "data_kind": "deterministic_untrained_full_shape",
+  "seed": 7,
+  "output_length": 4,
+  "pim_kv_capacity": 1024,
+  "batches": [
+    1,
+    2,
+    4
+  ],
+  "optional_batch": 8,
+  "modes": [
+    "gpu_only",
+    "paise"
+  ],
+  "offload_policy": "as_av",
+  "conditions": [
+    {
+      "id": "A",
+      "input_length": 128,
+      "bandwidth_GBs": 512,
+      "hardware": "configs/hardware/gpu_trace_512.json"
+    }
+  ],
+  "limits": {
+    "per_run_seconds": 28800,
+    "min_available_mib": 768,
+    "max_swap_growth_mib": 512,
+    "memory_sample_seconds": 5
+  },
+  "precision": "FP16 storage; GPU FP32 accumulation; PIM FP16 lane accumulation",
+  "gpu_pim_bandwidth_GBs": 512,
+  "pretrained": false,
+  "M2": false,
+  "M3": false,
+  "figure_contract": "configs/figures/m1_llama_main_20261022.json",
+  "preserved_extra_attempt": "results/m1-llama-20261022",
+  "scope_correction_record": "results/m1-llama-20261022/scope-correction.json"
+}

@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "name": "half_bandwidth",
+  "tick_hz": 1000000000000,
+  "gpu": {
+    "clock_mhz": 1200,
+    "compute_units": 120,
+    "simds_per_cu": 4,
+    "simd_lanes": 16,
+    "wave_lanes": 64,
+    "memory_bandwidth_GBs": 256,
+    "gpu_pim_bandwidth_GBs": 256,
+    "fp32_fma_flops_per_cu_cycle": 128,
+    "fp16_matrix_flops_per_cu_cycle": 1024,
+    "sfu_quarter_rate": true,
+    "descriptor_words": 16,
+    "descriptor_word_cycles": 1
+  },
+  "pim": {
+    "channels": 64,
+    "ranks": 1,
+    "total_ranks": 2,
+    "banks_per_channel": 16,
+    "burst_bytes": 32,
+    "cycle_ticks": 1000,
+    "memory_mib": 32768,
+    "data_rows": 8192,
+    "device_ini": "configs/hardware/hbm2_device.ini",
+    "system_ini": "configs/hardware/hbm2_64ch.ini",
+    "mapping": "Scheme8"
+  },
+  "evidence": {
+    "gpu_architecture": "https://rocmdocs.amd.com/en/develop/reference/gpu-arch/mi100.html",
+    "gpu_peak_specs": "https://www.amd.com/en/products/accelerators/instinct/mi100.html",
+    "instruction_width": "https://rocmdocs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html",
+    "sfu_family_assumption": "https://gpuopen.com/wp-content/uploads/2019/08/RDNA_Architecture_public.pdf",
+    "pim_timing": "pinned PIMSimulator HBM2 INI and nonzero numerical/cycle probes"
+  },
+  "assumptions": {
+    "timing_model": "device-side architectural resource model, not MI100 profiling",
+    "gpu_bandwidth": "256 GB/s controlled bandwidth variation; no empirical fitting",
+    "gpu_peak_scaled_to_clock": true,
+    "gpu_cache": "global tensor traffic; effective bandwidth abstracts cache/pipeline efficiency",
+    "gpu_kernel_memory_alu_overlap": "report max(memory,compute) and sum(memory,compute); nominal uses serial upper model",
+    "sfu": "GCN-family quarter rate applied to the MI100-like vector resource model; requires device calibration for MI100 predictions",
+    "host_hip_runtime_overhead": "outside device-side timing boundary; device descriptor parsing is counted",
+    "concurrent_gpu_pim_kernels": false,
+    "pretrained_weights": false,
+    "measured_gpu_prediction_error": null
+  }
+}

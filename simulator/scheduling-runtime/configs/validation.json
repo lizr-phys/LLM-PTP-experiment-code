@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "purpose": "stage1 integration audit and bounded correctness probes",
+  "seed": 0,
+  "stochastic": false,
+  "build_jobs": 4,
+  "baseline_build_timeout_seconds": 180,
+  "small_test_timeout_seconds": 120,
+  "require_nonzero_inputs": true,
+  "require_numerical_reference": true,
+  "require_monotonic_single_backend_clock": true,
+  "allow_fixed_kernel_latency": false,
+  "allow_large_simulation": false,
+  "paise_performance_claims_enabled": false,
+  "build_jobs_reason": "4 vCPU and available RAM rechecked; no software/environment version change"
+}

@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "name": "m1_m2_m3_motivation",
+  "seed": 7,
+  "batch_size": 1,
+  "m1": {
+    "cases": [
+      {
+        "id": "gpt2-s128",
+        "model": "gpt2_small",
+        "input_length": 128,
+        "output_length": 4,
+        "hardware": "configs/hardware/gpu_trace_512.json",
+        "pim_kv_capacity": 1024,
+        "weights_dir": "data/weights/gpt2/607a30d783dfa663caf39e06633721c8d4cfcd7e",
+        "capture_contexts": [
+          32,
+          64,
+          128,
+          131
+        ]
+      },
+      {
+        "id": "gpt2-s512",
+        "model": "gpt2_small",
+        "input_length": 512,
+        "output_length": 4,
+        "hardware": "configs/hardware/gpu_trace_512.json",
+        "pim_kv_capacity": 1024,
+        "weights_dir": "data/weights/gpt2/607a30d783dfa663caf39e06633721c8d4cfcd7e",
+        "capture_contexts": [
+          32,
+          64,
+          128,
+          256,
+          512,
+          515
+        ]
+      },
+      {
+        "id": "gpt2-half",
+        "model": "gpt2_small",
+        "input_length": 128,
+        "output_length": 4,
+        "hardware": "configs/hardware/gpu_trace_256.json",
+        "pim_kv_capacity": 1024,
+        "weights_dir": "data/weights/gpt2/607a30d783dfa663caf39e06633721c8d4cfcd7e",
+        "capture_contexts": [
+          64,
+          128,
+          131
+        ]
+      },
+      {
+        "id": "llama-s128",
+        "model": "llama2_7b",
+        "input_length": 128,
+        "output_length": 4,
+        "hardware": "configs/hardware/gpu_trace_512.json",
+        "pim_kv_capacity": 4096,
+        "capture_contexts": [
+          32,
+          64,
+          128,
+          131
+        ]
+      }
+    ],
+    "modes": [
+      "gpu_only",
+      "paise"
+    ],
+    "offload_policy": "as_av",
+    "numerical_policy": "pim_fp16_reference"
+  },
+  "m2": {
+    "operators": [
+      "attention_scores",
+      "attention_values"
+    ],
+    "epsilon": [
+      0,
+      0.05
+    ],
+    "primary_horizon": "model_max_sequence_minus_input",
+    "secondary_horizon": "observed_decode_steps",
+    "scope": "attention-only static Algorithm1 audit; FC is not evaluated"
+  },
+  "m3": {
+    "gpt2_case": "gpt2-s512",
+    "llama_case": "llama-s128",
+    "gpt2_layers": "all",
+    "llama_layers": "all",
+    "contexts_gpt2": [
+      32,
+      64,
+      128,
+      256,
+      512,
+      513,
+      514,
+      515
+    ],
+    "contexts_llama": [
+      128,
+      129,
+      130,
+      131
+    ],
+    "slowdown_threshold": 0.05,
+    "consecutive_checkpoints": 3,
+    "scope": "GPT2 full12-layer prefix snapshots plus continuous4-token decode replay; Llama full32-layer continuous4-token decode replay; no online migration"
+  },
+  "limits": {
+    "per_run_seconds": 1800,
+    "total_seconds": 7200,
+    "stop_on_failure": true
+  }
+}

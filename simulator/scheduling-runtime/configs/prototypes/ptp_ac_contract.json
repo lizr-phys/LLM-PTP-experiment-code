@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "scope": "functional A/C prototype; not connected to gem5 or a formal ablation",
+  "source_paper": {
+    "file": "ICCD_conference_latex_template__accept2026_ (1).pdf",
+    "sha256": "a9f828916857574ce692cb94b8063a2ee244615d5f15d6ac8b9c2c1c298fd290",
+    "sections": [
+      "III-A (PDF3-4)",
+      "III-C (PDF4-5)"
+    ]
+  },
+  "word_bytes": 32,
+  "fp16_lanes_per_word": 16,
+  "production": {
+    "granularity_bytes": null,
+    "mapping_entry_bits": null,
+    "sram_budget_bytes": null,
+    "extra_control_metadata_bytes": null,
+    "target_layout_provider": null,
+    "hardware_target_validator": null,
+    "detection_policy": null,
+    "migration_chunk_words": null,
+    "physical_spare_grains": null,
+    "scheduler_B": "unchanged; final rule still pending"
+  },
+  "resources": {
+    "table_entry_writes": null,
+    "table_entry_copies": null,
+    "sram_lookups": null,
+    "gpu_source_read_bytes": null,
+    "gpu_result_write_bytes": null,
+    "fp16_lane_routes": null,
+    "pim_read_bytes": null,
+    "pim_write_bytes": null,
+    "masked_merge_words": null,
+    "mirror_route_bytes": null,
+    "mirror_write_bytes": null,
+    "plan_builds": null,
+    "drain_checks": null,
+    "migration_read_bytes": null,
+    "migration_write_bytes": null,
+    "migration_progress_updates": null,
+    "table_switches": null,
+    "retired_grains": null,
+    "migration_aborts": null
+  },
+  "engineering_assumptions": [
+    "Existing layout recipe precedes SRAM grain relocation; lane routing is extra metered work.",
+    "Functional memory uses explicit little-endian 32B words; padding initialization is charged.",
+    "Requests and migration chunks are serialized; no actual concurrent host threads are supported.",
+    "A copied word receives mirrored foreground writes until table activation; extra traffic is charged.",
+    "Activation and copy chunks wait for all outstanding request leases.",
+    "Only non-aliasing spare-grain relocation is supported; no in-place cycles or target policy is supplied.",
+    "The scratch payload is one 32B word; control and mapping metadata widths remain unspecified.",
+    "No resource latency defaults, no free migration, no pure-DLA claim, and no timing inserted into gem5."
+  ],
+  "preserved_work": [
+    "M1",
+    "existing static M3 results",
+    "R2C2 and B",
+    "old source/configuration/binaries"
+  ],
+  "formal_ablation_ready": false
+}
+

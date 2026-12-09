@@ -1,0 +1,17 @@
+{
+  "model": {
+    "name": "llama2_7b",
+    "layers": 32,
+    "hidden": 4096,
+    "heads": 32,
+    "intermediate": 11008,
+    "vocab": 32000,
+    "max_sequence": 4096,
+    "architecture": "llama"
+  },
+  "data_kind": "deterministic_untrained_full_shape",
+  "source": "PAISE and standard model geometry",
+  "gpu_accumulation": "FP32",
+  "storage": "FP16",
+  "pim_lane_accumulation": "FP16"
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "model": "gpt2_small",
+  "output_length": 4,
+  "seed": 7,
+  "pim_kv_capacity": 1024,
+  "weights_dir": "data/weights/gpt2/607a30d783dfa663caf39e06633721c8d4cfcd7e",
+  "batches": [
+    2,
+    4,
+    8
+  ],
+  "modes": [
+    "gpu_only",
+    "paise"
+  ],
+  "offload_policy": "as_av",
+  "numerical_policy": "pim_fp16_reference",
+  "baseline_report": "reports/motivation-current.json",
+  "limits": {
+    "per_run_seconds": 3600,
+    "total_seconds": 10800,
+    "stop_on_failure": true
+  },
+  "scope": "M1 only: fill user-requested missing batches for one retained V1 context/bandwidth condition; no M2, M3, Ideal or capture",
+  "authorization": "User requested a complete 3-condition by 4-batch grid and stacked cuboid percentages; longer bounded runs were authorized.",
+  "name": "gpt2_m1_s512_batch_20261022",
+  "input_length": 512,
+  "hardware": "configs/hardware/gpu_trace_512.json",
+  "baseline_case": "gpt2-s512"
+}

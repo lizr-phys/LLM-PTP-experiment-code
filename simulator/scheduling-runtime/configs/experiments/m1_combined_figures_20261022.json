@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "scope": "Existing M1 results only; combine V1 context/bandwidth with batch observations; no new simulation or M2/M3 work",
+  "v1_report": "reports/motivation-current.json",
+  "batch_study": "results/m1-batch-20261022",
+  "baseline_case": "gpt2-s128",
+  "controls": {
+    "model": "gpt2_small",
+    "output_length": 4,
+    "seed": 7,
+    "pim_kv_capacity": 1024,
+    "paise_offload_policy": "as_av",
+    "precision": "FP16 storage; GPU FP32 accumulation; PIM FP16 lane accumulation",
+    "gpu_pim_bandwidth_GBs": 512
+  },
+  "settings": [
+    {
+      "id": "A",
+      "source": "v1",
+      "case": "gpt2-s128",
+      "context": 128,
+      "batch": 1,
+      "bandwidth_GBs": 512,
+      "origin": "V1与batch共用"
+    },
+    {
+      "id": "S",
+      "source": "v1",
+      "case": "gpt2-s512",
+      "context": 512,
+      "batch": 1,
+      "bandwidth_GBs": 512,
+      "origin": "V1上下文对照"
+    },
+    {
+      "id": "W",
+      "source": "v1",
+      "case": "gpt2-half",
+      "context": 128,
+      "batch": 1,
+      "bandwidth_GBs": 256,
+      "origin": "V1带宽对照"
+    },
+    {
+      "id": "B2",
+      "source": "batch",
+      "context": 128,
+      "batch": 2,
+      "bandwidth_GBs": 512,
+      "origin": "20261022 batch"
+    },
+    {
+      "id": "B4",
+      "source": "batch",
+      "context": 128,
+      "batch": 4,
+      "bandwidth_GBs": 512,
+      "origin": "20261022 batch"
+    },
+    {
+      "id": "B8",
+      "source": "batch",
+      "context": 128,
+      "batch": 8,
+      "bandwidth_GBs": 512,
+      "origin": "20261022 batch"
+    }
+  ],
+  "preserved_figures": [
+    "versions/v1-20261021/figures/m1-overhead.png",
+    "versions/v1-20261021/figures/m1-overhead.pdf",
+    "results/m1-batch-20261022/analysis/m1-batch-performance.png",
+    "results/m1-batch-20261022/analysis/m1-batch-performance.pdf",
+    "results/m1-batch-20261022/analysis/m1-batch-performance.svg",
+    "results/m1-batch-20261022/analysis/m1-batch-adaptation.png",
+    "results/m1-batch-20261022/analysis/m1-batch-adaptation.pdf",
+    "results/m1-batch-20261022/analysis/m1-batch-adaptation.svg"
+  ],
+  "figure_contract": {
+    "conclusion": "Existing M1 evidence spans separate context, batch and GPU bandwidth contrasts, with the shared baseline counted once.",
+    "evidence": [
+      "Six unique coordinates; two execution modes each",
+      "3D parameter coordinates with broad adaptation fraction as color",
+      "2D one-variable contrasts retain absolute time and decode denominator"
+    ],
+    "backend": "Python/matplotlib only",
+    "archetype": "3D measured-point parameter map plus quantitative control-variable grid",
+    "formats": [
+      "png",
+      "pdf",
+      "svg"
+    ],
+    "interpolation": false,
+    "sampling": "One deterministic seed=7 simulation per setting/mode; reuse original runs; no new simulations, error bars or significance claims",
+    "risks": [
+      "Sparse coordinates do not identify interactions or a fitted response surface",
+      "Blue is only standalone layout preparation; red and yellow include fused arithmetic",
+      "Broad fraction depends on both adaptation time and the full decode denominator",
+      "GPU effective bandwidth changes; GPU-PIM bandwidth remains512GB/s",
+      "Not measured MI100 results; prefill and initialization excluded",
+      "Original V1 S256/O16 point excluded because output length differs"
+    ]
+  }
+}

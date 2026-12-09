@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "name": "gpt2_m1_batch_20261022",
+  "model": "gpt2_small",
+  "input_length": 128,
+  "output_length": 4,
+  "seed": 7,
+  "hardware": "configs/hardware/gpu_trace_512.json",
+  "pim_kv_capacity": 1024,
+  "weights_dir": "data/weights/gpt2/607a30d783dfa663caf39e06633721c8d4cfcd7e",
+  "batches": [
+    2,
+    4,
+    8
+  ],
+  "modes": [
+    "gpu_only",
+    "paise"
+  ],
+  "offload_policy": "as_av",
+  "numerical_policy": "pim_fp16_reference",
+  "baseline_report": "reports/motivation-current.json",
+  "baseline_case": "gpt2-s128",
+  "limits": {
+    "per_run_seconds": 1800,
+    "total_seconds": 7200,
+    "stop_on_failure": true
+  },
+  "scope": "M1 only; batch is the only varied parameter; no capture, M2, M3 or Ideal run",
+  "authorization": "User authorized B2/B4/B8 and longer bounded runs after studying existing code and papers."
+}

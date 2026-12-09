@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "integration": {
+    "url": "https://github.com/liu1261963463/gem5-and-PIMSimulator-2026.git",
+    "commit": "f8e96f8389c53de6a7bb0be4615b27a780879b86",
+    "directory": "vendor/gem5-pim",
+    "original_ubuntu_directory": "/home/lizr/workspace/gem5-and-PIMSimulator-2026"
+  },
+  "pimsimulator": {
+    "url": "https://github.com/SAITPublic/PIMSimulator.git",
+    "commit": "3703d1f19c8f027360cc33a3243eb271e3bb6898",
+    "directory": "vendor/gem5-pim/ext/pimsim/PIMSimulator",
+    "original_ubuntu_directory": "/home/lizr/workspace/PIMSimulator"
+  },
+  "standalone_gem5_reference": {
+    "commit": "f5c5a6e390f55dd5984977815bf9d0bd05da6945",
+    "original_ubuntu_directory": "/home/lizr/workspace/gem5"
+  },
+  "development_branch": "paise/m1-baseline",
+  "ubuntu_project_directory": "/home/lizr/projects/PAISE",
+  "timezone": "Asia/Shanghai",
+  "previous_development_branch": "paise/stage1-validation"
+}

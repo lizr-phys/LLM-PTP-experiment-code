@@ -1,0 +1,124 @@
+{
+  "purpose": "bounded actual stop/freeze pilot; not full formal matrix",
+  "primary": {
+    "batch": 8,
+    "context": 512,
+    "capacity": 1024,
+    "seed": 7,
+    "initial_bias": 0.2,
+    "followup_R": 32
+  },
+  "control": {
+    "batch": 4,
+    "context": 1024,
+    "capacity": 1024,
+    "seed": 7,
+    "initial_bias": 0.2,
+    "followup_R": 32
+  },
+  "epsilon": [
+    0.005,
+    0.01,
+    0.02,
+    0.05,
+    0.1,
+    0.2
+  ],
+  "smoothing": 0.8,
+  "window": 8,
+  "hold": 8,
+  "warmup": 8,
+  "max_calibration_observations": 64,
+  "stopping_modes": [
+    "oracle mechanism: independent qualified mean; explicitly reference informed",
+    "observed envelope: past completed observations only; conditional stationarity bound, not IID confidence interval"
+  ],
+  "envelope": {
+    "min_window_means": 8,
+    "range_expansion_factor": 2,
+    "quantization_guard_ticks": 1
+  },
+  "overall_stop": "both AS and AV reach H consecutive passing updates; both update until joint freeze",
+  "baselines": [
+    "fixed eta1",
+    "original continuous online EMA",
+    "independently precalibrated reference"
+  ],
+  "calibration_cost": "extra real full attention fragments; KV and softmax included once per fragment",
+  "workload": "same R followup fragments after calibration; not subtracted from normal work",
+  "initial_cost": "initialization and 8 warmup fragments separately counted in model total",
+  "reference_cost": "existing independent calibration acquisition excluded from precalibrated reference and disclosed",
+  "missing_cost": "feedback and scheduler hardware time not modeled; log operation counts and sensitivity",
+  "source_scope": "pretrained GPT2 layer0 fragment, seeded random tokens, GPU architectural512GB/s, real PIM backend",
+  "selection_basis": "independent completed references only; B8C512 AS near crossover; B4C1024 both PIM",
+  "selection": [
+    {
+      "batch": 8,
+      "context": 512,
+      "reference": "/home/lizr/projects/PAISE/results/r2c2-closedloop-v2-20261029/reference-attempts/b8-c512-p1024-n160/result.json",
+      "reference_sha256": "6ae7b2b5259b18b804a0251eacede5e5672b2ba1fcaf6675207f1233fe02db6a",
+      "samples": 160,
+      "mean_pim": {
+        "AS": 16002687.5,
+        "AV": 20524674.5
+      },
+      "mean_step_ticks": 44752500.0,
+      "gpu": {
+        "AS": 16249750.0,
+        "AV": 16249750.0
+      }
+    },
+    {
+      "batch": 4,
+      "context": 512,
+      "reference": "/home/lizr/projects/PAISE/results/r2c2-closedloop-v2-20261029/reference-attempts/b4-c512-p1024-n40/result.json",
+      "reference_sha256": "b5ece4168a40f5b6af7d7ac870aca20faa1c0e9df3d61541e60a1d7738381db0",
+      "samples": 40,
+      "mean_pim": {
+        "AS": 8555500.0,
+        "AV": 12063837.0
+      },
+      "mean_step_ticks": 25740000.0,
+      "gpu": {
+        "AS": 8132950.0,
+        "AV": 8132950.0
+      }
+    },
+    {
+      "batch": 4,
+      "context": 1024,
+      "reference": "/home/lizr/projects/PAISE/results/r2c2-closedloop-v2-20261029/reference-attempts/b4-c1024-p1024-n160/result.json",
+      "reference_sha256": "9c8d215fad44c2f34dbf621d3bc30b63d1fa6a4c523269dd28d8557eb6e09ad1",
+      "samples": 160,
+      "mean_pim": {
+        "AS": 11738818.75,
+        "AV": 12067087.0
+      },
+      "mean_step_ticks": 29639125.0,
+      "gpu": {
+        "AS": 16235350.0,
+        "AV": 16235350.0
+      }
+    },
+    {
+      "batch": 32,
+      "context": 1024,
+      "reference": "/home/lizr/projects/PAISE/results/r2c2-closedloop-v4-20261030/reference-attempts/b32-c1024-p1024-n40/result.json",
+      "reference_sha256": "7787db4719cdf8ea90f7d625918a6ff1f975b1284f154b5788b96cebcd8b9cc8",
+      "samples": 40,
+      "mean_pim": {
+        "AS": 85407400.0,
+        "AV": 80133300.0
+      },
+      "mean_step_ticks": 197496000.0,
+      "gpu": {
+        "AS": 129769750.0,
+        "AV": 129769750.0
+      }
+    }
+  ],
+  "expansion_rule": "after core pilot numerical/timeline checks: threshold1/5/20 online diagnostics; initial bias -20 and0 controls; independent seed11/23 key threshold/reference validation if runtime permits; R128/512 reported only when actually run",
+  "expected_shapes": "plateaus, steps, boundary optima allowed; no predefined U or acceleration",
+  "no_new_ATU_remapping_or_precision_change": true,
+  "schema_version": 1
+}
