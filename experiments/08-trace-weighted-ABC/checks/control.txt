@@ -1,0 +1,8 @@
+2026-12-15. Missing matched no-export condition for 07.
+Keep the previous joint experiment, freeze the shared DLA prior, 975 limit, pretrained GPT-2-small,
+batch 4, first context 896, 32 steps, GPU-frozen history seed 88731. Native HBM2-PIM + GPU model.
+All 8 cells, two children per frontend, identical two tables and maintenance, original feedback,
+no forced placements. Only change the number of competing streams from sixteen to zero.
+Per-stream size is a constructor placeholder when zero peers are present. Assert zero actual bytes.
+Separate these native endpoints from normal 05, 06 and any trace event simulations.
+Use signed Shapley attributions in latency units, check all six orderings and sums. No trimming.

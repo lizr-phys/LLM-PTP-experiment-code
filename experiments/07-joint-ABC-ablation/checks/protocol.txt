@@ -1,0 +1,24 @@
+Exploratory boundary workload, frozen before factorial decoding. 2026-12-15
+Goal: test joint operation of native ATU forwarding (A), original Algorithm 1
+feedback (B) and native resident-K shadow remapping (C), not to estimate an
+average, tune the feedback rule, or require a positive outcome.
+Eligibility: one aligned growing block, enough vacant destinations to split
+all busy channels, AS on PIM and AV on GPU by automatic PAISE scheduling.
+After screening b=4 c=896 at k=1024 and locating the crossover, select the
+first positive DLA score near that boundary (975). Verify with actual layout
+and SIMT packing. Record unsuccessful shapes and differences from default.
+Common shared DLA timing prior (62024, 2 single-layer samples) including
+resident K maintenance. Do not recalibrate per arm. Keep the pretrained
+GPT2-small 1024-position checkpoint, limit the deployed controller and KV
+budget to 975 tokens (16 physical slots per head group). Effective planning
+horizon 79, observe only 32 steps. 12 layers, batch 4, input length 896.
+Prompt 88731 and frozen GPU history. All 8 arms use identical reference,
+initial placement, conditional initialization per frontend and two tables.
+A0 GPU-side DLA, A1 atu_forward. B0 static, B1 algorithm1_subtract, window 8
+and smoothing 0.8. C0 fixed, C1 fill-idle GPU-tail at fourth decode step.
+16 finite equal peers, total 8 GiB, start 2 ms into decode, shared model
+of the return link only. Keep all arms regardless of outcome. No probes.
+Primary: 32-step decode in ticks incl. contention, dispatch and exposed
+copy cost, all 12 paired edges (off-on)/off. Also report whole request,
+remaining peer debt, PIM reference checks, output differences, per-step
+placements, K writes and actual commit audit. One deterministic episode.

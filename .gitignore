@@ -39,3 +39,5 @@
 .env
 .env.*
 **/.ssh/
+/data/
+**/node_modules/

@@ -1,0 +1,11 @@
+Timing and support decisions before any arrival-based B results, 2026-12-15
+Use the same 05 independent prior and holdout calibration, preserve canonical, mirror, control and
+prompt costs, verify exact 05 reuse on all common shape rows at 32 steps. For replay, grow active
+return bytes and fused reduction with step context; keep measured kernel and mirror profile fixed.
+Add a fixed-profile 05-style control and a doubled-background-byte sensitivity. Track end-to-end
+request prefixes, queue, and real-output cap. Additional whole-length sensitivity runs until EOS
+or the deployed KV bound, report only requests reaching EOS, with censored counts visible. Batch
+assignment never uses output length. For standardized 896 probes, start a fixed native 32-step
+foreground at each GPT-2 batch release; non-interacting counterfactuals with native packet offsets,
+delay-dependent arrivals, recompute each affected B decision, abort on any diverging path. Weight
+each probe by the number of requests in the original release. No re-labeling probes as real traffic.

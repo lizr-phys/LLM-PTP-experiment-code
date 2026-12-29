@@ -1,0 +1,23 @@
+2026-12-16, design specified before the intermediate concurrency pilot.
+Question: how does B affect full 32-step latency given A and C, across a finite return-link burst?
+Primary: 100*(T101-T111)/T101 on decode. Also report 100->110, C at both B settings, prefill +
+init + decode request and simultaneous foreground plus background completion. Split speedup
+increments T000/TS-1 by A first, then both orders B and C with equal weight. Signed, no clipping.
+Same GPT-2-small 12 layers, batch 4, context 896, plan cap 975, 32 decode steps, matched
+DLA prior 62024 and history 88731, same HBM2-PIM and GPU cost model as previous 07 and 08.
+A on for 100/101/110/111, plus 000 as baseline. Retain earlier measured endpoints. No edits
+to old inputs, policy, prompt, migration, thresholds, feedback, output work or data.
+0 = no exports. For each n=1..16, partition 8 GiB uniformly at 32-byte granularity across
+n co-released finite streams at decode +2 ms. Reuse the equal-stream back end only after checking
+equal billed cycles at the existing 512 GB/s header-free link rate. Report rounding.
+Pilot = screen all n=0..16 using idle operator timings and GPU history. Model dynamic routing
+per layer and finite link work. Treat this as exploratory, not a measured intermediate result.
+Select 3 distinct interior integer n to minimize squared deviations from 1/4, 1/2, 3/4 of
+the observed 0->16 B gain span for T101->T111; order by concurrency; break ties lexicographically.
+Retain all pilot rows including plateaux and the equidistant input grid 0,4,8,12,16. Validate
+the frozen 3 interior cases through native runs of all five configurations. No reselection
+after observing the native results. Separate controls and stress scenarios from workload incidence.
+If targeted n are concentrated, add native matched B pairs for the missing canonical 4,8,12
+points as diagnostics and retain any negative effects. No claim of evenly distributed real-world loads.
+One deterministic common history per shape, not independent replicates. Use paired deltas,
+no p-values; audit exposure, scheduler, device switches, token scores and all PIM calls.
