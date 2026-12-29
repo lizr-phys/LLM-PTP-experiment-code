@@ -1,5 +1,6 @@
 """Shared timing checks and plotting routines for the journal figures."""
 
+import hashlib
 from pathlib import Path
 from statistics import median
 
@@ -13,12 +14,35 @@ SCALING = CATEGORIES / "02-scheduler-convergence" / "results"
 MECHANISMS = CATEGORIES / "03-mechanism-ablation"
 NATIVE = MECHANISMS / "evidence" / "native-kernels"
 
+
+def result_table(directory, name, legacy_sha256):
+    """Resolve a renamed table in either data edition."""
+    path = directory / name
+    if not path.exists():
+        for candidate in directory.glob("*" + path.suffix):
+            if hashlib.sha256(candidate.read_bytes()).hexdigest() == legacy_sha256:
+                return candidate
+    return path
+
+
 SOURCES = {
-    "horizontal": MECHANISMS / "results" / "四方案-HBM2同平台计时.json",
-    "convergence": SCALING / "稳定次数-504个AS与AV端点.csv",
+    "horizontal": result_table(
+        MECHANISMS / "results", "HBM2-four-way-timing.json",
+        "9714dedd8e350dd0511f3f3ffeef83dce0b6b6687a415d49e6881105da9a52b5",
+    ),
+    "convergence": result_table(
+        SCALING, "convergence-504-AS-AV-endpoints.csv",
+        "bd69ac6052cad916eecf28242b6b1c97c7fa075174053de11caed3244fa6dc4f",
+    ),
     "ingress": MECHANISMS / "evidence" / "atu-ingress-and-return" / "boundary-sensitivity.json",
-    "light_load": MECHANISMS / "results" / "B-空闲与四路竞争的配对统计.csv",
-    "heavy_load": MECHANISMS / "results" / "B-十六路链路竞争的配对统计.csv",
+    "light_load": result_table(
+        MECHANISMS / "results", "B-paired-idle-and-4-peers.csv",
+        "c59879de4cd6fabed14966d9d10eda943e54d8da50eff28a0a8c5247e20de3bd",
+    ),
+    "heavy_load": result_table(
+        MECHANISMS / "results", "B-paired-16-peers.csv",
+        "46a1ff45aaf6916c751642996b43556d66c9cbd2a3c1aec02329c1ec16d7e2fb",
+    ),
     "remap": NATIVE / "verified-joint-prefix.json",
     "k_service": NATIVE / "c-direct-service-metrics.json",
     "k_fixed": NATIVE / "without-remapping" / "key-bank-events.csv",

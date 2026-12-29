@@ -192,23 +192,23 @@ def main():
         gpu_row.update(status="completed_GPU_only_without_PAISE_pair",qualification="Unpaired; PAISE memory stop")
         write_csv(out/"unpaired-b4-gpu-only.csv",[gpu_row])
     if legacy:write_csv(out/"original-kv4096-b1.csv",legacy)
-    chinese=[]
+    summary_rows=[]
     for r in rows+legacy:
-        chinese.append({"条件":r["condition"],"初始上下文token":r["input_length"],"GPU有效带宽GB每秒":r["bandwidth_GBs"],
-            "GPU到PIM带宽GB每秒":r["gpu_pim_bandwidth_GBs"],"PIM_KV预留":r["pim_kv_capacity"],
-            "batch":r["batch"],"模式":"GPU-only" if r["mode"]=="gpu_only" else "固定AS+AV",
-            "整批4步decode_ms":r["decode_ms"],"平均每步_ms":r["mean_step_ms"],
-            "摊销每输出token_ms":r["amortized_output_token_ms"],"吞吐token每秒":r["throughput_tokens_s"],
-            "蓝色独立布局_ms":r["standalone_layout_ms"],"红色融合归约_ms":r["fused_output_ms"],
-            "黄色融合合并_ms":r["fused_masked_update_ms"],
-            "蓝色占整批百分比":100*r["standalone_layout_ms"]/r["decode_ms"],
-            "红色占整批百分比":100*r["fused_output_ms"]/r["decode_ms"],
-            "黄色占整批百分比":100*r["fused_masked_update_ms"]/r["decode_ms"],
-            "三类合计百分比":100*r["broad_gpu_adaptation_fraction"],"初始化_ms":r["initialization_ms"],
-            "宿主峰值RSS_KiB":r["peak_host_rss_kib"],"GPU与PIM生成token相同":r["gpu_tokens_equal"],
-            "原GPU比较门槛通过":r["original_gpu_comparison_passed"],"PAISE与独立FP16逐位一致":True,
-            "数值说明":r["qualification"],"原始运行":r["source_run"]})
-    write_csv(out/"M1-Llama中文结果.csv",chinese)
+        summary_rows.append({"condition":r["condition"],"initial_context_tokens":r["input_length"],"gpu_bandwidth_GBs":r["bandwidth_GBs"],
+            "gpu_pim_bandwidth_GBs":r["gpu_pim_bandwidth_GBs"],"reserved_pim_kv_capacity":r["pim_kv_capacity"],
+            "batch":r["batch"],"mode":"GPU-only" if r["mode"]=="gpu_only" else "Fixed AS+AV",
+            "batch_decode_4_steps_ms":r["decode_ms"],"mean_step_ms":r["mean_step_ms"],
+            "amortized_ms_per_output_token":r["amortized_output_token_ms"],"throughput_tokens_per_s":r["throughput_tokens_s"],
+            "layout_preparation_ms":r["standalone_layout_ms"],"fused_reduction_layout_ms":r["fused_output_ms"],
+            "fused_masked_merge_ms":r["fused_masked_update_ms"],
+            "layout_preparation_percent":100*r["standalone_layout_ms"]/r["decode_ms"],
+            "fused_reduction_layout_percent":100*r["fused_output_ms"]/r["decode_ms"],
+            "fused_masked_merge_percent":100*r["fused_masked_update_ms"]/r["decode_ms"],
+            "total_percent":100*r["broad_gpu_adaptation_fraction"],"initialization_ms":r["initialization_ms"],
+            "peak_host_rss_KiB":r["peak_host_rss_kib"],"gpu_tokens_equal":r["gpu_tokens_equal"],
+            "original_gpu_comparison_passed":r["original_gpu_comparison_passed"],"pim_reference_bitwise_matched":True,
+            "numerical_notes":r["qualification"],"source_run":r["source_run"]})
+    write_csv(out/"M1-Llama-results.csv",summary_rows)
     pair_rows=[]
     for c in cfg["conditions"]:
         for batch in sorted({r["batch"] for r in rows if r["condition"]==c["id"]}):
@@ -216,24 +216,24 @@ def main():
             g=pair["gpu_only"];r=pair["paise"]
             pair_rows.append("| "+str(batch)+" | "+f"{g['decode_ms']:.6f} | {r['decode_ms']:.6f} | {r['amortized_output_token_ms']:.6f} | {r['throughput_tokens_s']:.3f} | {100*r['broad_gpu_adaptation_fraction']:.4f}% | "+("yes" if r["gpu_tokens_equal"] else "no (trajectory divergence)")+" |")
     if resource:
-        pair_rows.append("| 4 | "+f"{resource['b4_gpu_only_decode_ms']:.6f}"+" | 内存保护停止 | — | — | — | 未完成配对 |")
-        pair_rows.append("| 8 | 未启动 | 未启动 | — | — | — | 未运行 |")
-    chinese_report="# Llama2 M1 实际结果\n\n"
-    chinese_report+="完整32层未训练quantile16权重；S128 / GPU512 GB/s / O4 / seed7 / KV1024 / 固定AS+AV。\n\n"
-    chinese_report+="| batch | GPU-only整批4步ms | AS+AV整批4步ms | AS+AV摊销每输出token ms | AS+AV吞吐token/s | 三类合计占比 | GPU/PIM生成token一致 |\n"
-    chinese_report+="|---:|---:|---:|---:|---:|---:|---|\n"+"\n".join(pair_rows)+"\n\n"
-    chinese_report+="蓝色只是独立布局准备；红黄含融合算术。每类毫秒数及占比、GPU-only指标、初始化和宿主峰值详见同目录中文CSV；每步数据见steps.csv。\n\n"
-    chinese_report+="独立PIM FP16重放必须逐位一致。原GPU比较结果和分叉说明保留在summary.json/numerical及每组comparison.json；不能把PAISE-GPU-only当作DLA。\n\n"
-    chinese_report+="B8资源决策：\n\n"
+        pair_rows.append("| 4 | "+f"{resource['b4_gpu_only_decode_ms']:.6f}"+" | Memory guard stopped the run | — | — | — | Incomplete pair |")
+        pair_rows.append("| 8 | Not started | Not started | — | — | — | No run |")
+    report_text="# Llama 2 M1 results\n\n"
+    report_text+="All 32 layers with untrained quantile16 weights, S128, 512 GB/s GPU, O4, seed 7, KV capacity 1024 and fixed AS+AV.\n\n"
+    report_text+="| Batch | GPU-only 4 steps (ms) | AS+AV 4 steps (ms) | AS+AV ms/token | AS+AV tokens/s | Combined share | GPU/PIM token match |\n"
+    report_text+="|---:|---:|---:|---:|---:|---:|---|\n"+"\n".join(pair_rows)+"\n\n"
+    report_text+="Blue covers layout preparation and red and yellow include arithmetic. The CSV reports times, shares, GPU-only metrics, initialization and peak RSS. See steps.csv for individual steps.\n\n"
+    report_text+="The independent PIM FP16 replay must match bitwise. See summary.json/numerical and comparison.json for GPU comparisons and divergence. The PAISE–GPU gap includes costs beyond DLA.\n\n"
+    report_text+="Resource decision for batch 8\n\n"
     for c,d in decisions.items():
         if "projected_b8_rss_kib" in d:
-            chinese_report+="- "+c+"："+d["decision"]+"；B8外推峰值 "+f"{d['projected_b8_rss_kib']/1048576:.3f}"+" GiB，另留1GiB；决策时可用 "+f"{d['mem_available_kib']/1048576:.3f}"+" GiB。\n"
+            report_text+="- "+c+" — "+d["decision"]+". Estimated peak at batch 8 was "+f"{d['projected_b8_rss_kib']/1048576:.3f}"+" GiB plus 1 GiB of headroom. Available memory at the time was "+f"{d['mem_available_kib']/1048576:.3f}"+" GiB.\n"
         else:
-            chinese_report+="- A：B4触发既有内存保护后，B8不再启动；没有B8的耗时、内存实测或OOM结果。\n"
+            report_text+="- A. The memory guard stopped batch 4. Batch 8 was never started, so it has no measured time, memory usage or out-of-memory result.\n"
     if resource:
         g=resource["guard"]
-        chinese_report+="\nB4停止证据：进程树峰值 "+f"{g['peak_process_tree_rss_kib']/1048576:.3f}"+" GiB，最低MemAvailable "+f"{g['min_mem_available_kib']/1048576:.3f}"+" GiB，连续低于768MiB保护边界；实际exit143、completed=false。原study.json保持stopped，不把第1步或规划值补成完整4步数据。图中只含B1/B2的两组已校验配对。详见resource-limit.json及unpaired-b4-gpu-only.csv。\n"
-    (out/"M1-Llama中文结果.md").write_text(chinese_report)
+        report_text+="\nBatch 4 reached a peak process-tree footprint of "+f"{g['peak_process_tree_rss_kib']/1048576:.3f}"+" GiB and minimum MemAvailable of "+f"{g['min_mem_available_kib']/1048576:.3f}"+" GiB. Memory stayed below the 768 MiB threshold. The run exited with 143 and completed=false. study.json retains the stopped status. Only the two verified pairs at B1 and B2 appear in the figure. See resource-limit.json and unpaired-b4-gpu-only.csv.\n"
+    (out/"M1-Llama-results.md").write_text(report_text)
     pairs={(r["condition"],r["batch"]) for r in rows}
     batches=sorted({b for _,b in pairs})
     qa=plots(rows,cfg["conditions"],batches,out)

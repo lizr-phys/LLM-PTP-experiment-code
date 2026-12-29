@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from contextlib import ExitStack
 import hashlib
 import io
 import json
@@ -9,7 +10,9 @@ import math
 from pathlib import Path
 from zipfile import ZipFile
 
-MANIFEST = "b774166def820a76acf7aec8df293dd465420cbf3810d4615ac10adc11de610d"
+LEGACY_MANIFEST = "b774166def820a76acf7aec8df293dd465420cbf3810d4615ac10adc11de610d"
+MANIFEST = "8b4241764f4afcbb8d84e1990c3a3396f572925aec60411bb140a9db4e2d28e8"
+CORE = "LLM-PTP-data-core.zip"
 
 
 def require(condition, message):
@@ -21,14 +24,19 @@ def csv_rows(blob):
     return list(csv.DictReader(io.StringIO(blob.decode("utf-8-sig"), newline="")))
 
 
-def check_files(reader):
+def check_files(reader, core_only):
     with reader("manifest.csv") as stream:
         manifest = stream.read()
-    require(hashlib.sha256(manifest).hexdigest() == MANIFEST, "Unexpected data/manifest.csv")
+    version = hashlib.sha256(manifest).hexdigest()
+    require(version in {MANIFEST, LEGACY_MANIFEST}, "Unexpected data/manifest.csv")
+    checked = 0
     index = {}
     for row in csv_rows(manifest):
         path = row["path"]
         require(path not in index, f"Duplicate manifest entry: {path}")
+        index[path] = row["sha256"]
+        if core_only and row.get("archive", CORE) != CORE:
+            continue
         h = hashlib.sha256()
         count = 0
         with reader(path) as stream:
@@ -36,12 +44,13 @@ def check_files(reader):
                 count += len(block)
                 h.update(block)
         require(count == int(row["bytes"]) and h.hexdigest() == row["sha256"], path)
-        index[path] = row["sha256"]
+        checked += 1
     with reader("input-map.csv") as stream:
         sources = csv_rows(stream.read())
     for row in sources:
         require(index[row["path"]] == row["sha256"], row["original"])
-    print(f"SHA-256: {len(index)} files, {len(sources)} historical inputs")
+    print(f"SHA-256: {checked} files checked, {len(sources)} historical input mappings")
+    return {sha: path for path, sha in index.items()}
 
 
 def close(a, b, name):
@@ -49,10 +58,10 @@ def close(a, b, name):
 
 
 def check_timings(read):
-    endpoints = csv_rows(read("02-scheduler-convergence/results/稳定次数-504个AS与AV端点.csv"))
+    endpoints = csv_rows(read("02-scheduler-convergence/results/convergence-504-AS-AV-endpoints.csv"))
     keys = {(r["lambda_value"], r["batch"], r["context"], r["operator"]) for r in endpoints}
     require(len(keys) == len(endpoints) == 504, "Incomplete convergence sweep")
-    ledger = json.loads(read("03-mechanism-ablation/results/四方案-HBM2同平台计时.json"))
+    ledger = json.loads(read("03-mechanism-ablation/results/HBM2-four-way-timing.json"))
     require({r["key"] for r in ledger["rows"]} == {"gpu-only", "paise", "attacc", "111"},
             "Incomplete HBM2 comparison")
     for row in ledger["rows"]:
@@ -105,11 +114,19 @@ def check_layout(read):
     print(f"Layout: {updates} K-write steps, {samples} channel distributions")
 
 
-def verify(reader):
-    check_files(reader)
+def verify(reader, core_only=False):
+    paths = check_files(reader, core_only)
+    # The earlier data archive used different names for two tables.
+    previous = {
+        "02-scheduler-convergence/results/convergence-504-AS-AV-endpoints.csv":
+            "bd69ac6052cad916eecf28242b6b1c97c7fa075174053de11caed3244fa6dc4f",
+        "03-mechanism-ablation/results/HBM2-four-way-timing.json":
+            "9714dedd8e350dd0511f3f3ffeef83dce0b6b6687a415d49e6881105da9a52b5",
+    }
 
     def read(path):
-        with reader("experiments/" + path) as stream:
+        name = paths.get(previous.get(path), "experiments/" + path)
+        with reader(name) as stream:
             return stream.read()
 
     check_timings(read)
@@ -121,14 +138,29 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--archive", type=Path, help="Verify the ZIP without extracting it")
     source.add_argument("--data", type=Path, default=Path(__file__).resolve().parent / "data")
+    parser.add_argument("--core", action="store_true", help="Check only the files in the core package")
     args = parser.parse_args()
     if args.archive:
-        with ZipFile(args.archive) as archive:
-            names = archive.namelist()
-            require(len(names) == len(set(names)), "Duplicate ZIP member")
-            verify(lambda name: archive.open("data/" + name))
+        with ExitStack() as stack:
+            archives = [args.archive]
+            if args.archive.name == CORE and not args.core:
+                archives.extend(sorted(args.archive.parent.glob("arrays-*.zip")))
+            members = {}
+            for source_path in archives:
+                archive = stack.enter_context(ZipFile(source_path))
+                for name in archive.namelist():
+                    require(name not in members, f"Duplicate ZIP member: {name}")
+                    members[name] = archive
+
+            def open_member(name):
+                key = "data/" + name
+                if key not in members:
+                    raise FileNotFoundError(f"Missing {key}. Check the array packages or use --core.")
+                return members[key].open(key)
+
+            verify(open_member, args.core)
     else:
-        verify(lambda name: (args.data / name).open("rb"))
+        verify(lambda name: (args.data / name).open("rb"), args.core)
 
 
 if __name__ == "__main__":

@@ -320,44 +320,44 @@ def plots(out,rows,tr):
  dump(out/"layout-qa.json",layout)
 
 def report(out,info,rows,cal):
- lines=["# 初始预测误差与稳定次数：实际结果","",
-  f"完成{info['parameter_conditions']}组配对参数对照、{info['operator_endpoints']}个AS/AV端点；实际模拟器进程{info['fresh_physical_processes']}个。",
-  f"首次确认{info['first_confirmed']}个，未确认{info['censored']}个；确认窗口起点至观测末尾持续达标{info['sustained_to_end']}个，确认后再越界{info['later_exited']}个。","",
-  "各组阈值为校正后平均耗时相对独立参考均值误差1%，连续8次确认；512次观测产生505次更新。所有理论次数、实际次数和差值见theory-comparison.csv。",
-  "同一batch的全部偏差和lambda共享同一段新采集计时，并在实际执行后在线更新，不是156个独立硬件样本；不构造独立重复置信区间。","",
-  "## batch=1、lambda=0.8","",
-  "| 初始偏差幅值 | 理论确认更新 | AS低估/高估 | AV低估/高估 |",
+ lines=["# Initial prediction error and observed convergence","",
+  f"Completed {info['parameter_conditions']} paired settings with {info['operator_endpoints']} AS/AV endpoints. Simulator processes, {info['fresh_physical_processes']}.",
+  f"Confirmed {info['first_confirmed']} endpoints, with {info['censored']} unconfirmed. From the start of the confirmation window, {info['sustained_to_end']} stayed within tolerance and {info['later_exited']} crossed the threshold again.","",
+  "Each endpoint requires eight consecutive corrected mean times within 1% of the independent reference. The 512 observations yield 505 updates. See theory-comparison.csv for predicted and observed counts and their differences.",
+  "Within a batch, all offsets and smoothing factors share the same measured history. Updates follow execution. The 156 combinations are dependent, so the analysis omits independent-sample confidence intervals.","",
+  "## Batch 1, lambda = 0.8","",
+  "| Initial bias magnitude | Predicted confirmation update | AS under/over | AV under/over |",
   "|---:|---:|---:|---:|"]
  for d in (5,10,20,30,50,80):
   find=lambda op,s:next(r["actual_confirmed_update"] for r in rows if (r["batch"],r["lambda_value"],r["operator"],r["bias_percent"])==(1,.8,op,s*d))
   lines.append(f"| {d}% | {theory(.8,d)} | {find('AS',-1)}/{find('AS',1)} | {find('AV',-1)}/{find('AV',1)} |")
- lines+=["","## 每个batch的对照汇总","",
-  "| batch | 端点数 | 首次确认 | 持续至末尾 | 未确认 |",
+ lines+=["","## Summary by batch size","",
+  "| Batch | Endpoints | First confirmation | Sustained to end | Unconfirmed |",
   "|---:|---:|---:|---:|---:|"]
  for b in info["batches"]:
   rr=[r for r in rows if r["batch"]==b]
   lines.append(f"| {b} | {len(rr)} | {sum(not r['censored'] for r in rr)} | {sum(r['sustained_to_end'] for r in rr)} | {sum(r['censored'] for r in rr)} |")
- lines+=["","## 理论核验","",
-  "无噪声条件下有符号时间误差为 delta * lambda^k；确认次数按1%精度取整，再加7次确认。",
-  "有波动时，误差严格分解为 delta * lambda^k + g_k；g_k=lambda*g_(k-1)+(1-lambda)*(window_mean/mean_ref-1)。",
-  f"全部端点逐步核验最大绝对残差为{info['max_theory_trajectory_residual']:.3g}；这一核验使用实测扰动，是代数一致性验证，不能称作独立预测。",
-  f"可比较相邻偏差幅值的条件中，实测确认次数出现反向变化的次数为{info['nonmonotone_adjacent_comparisons']}；含删失的相邻比较{info['censored_adjacent_comparisons']}。",
-  "只在无噪声或扰动可忽略的条件下，稳定次数随初始误差幅值非递减，且呈对数尺度的整数阶梯；有波动时，首次确认可能受扰动抵消和确认窗口影响。","",
-  "## 限制","",
-  "固定GPT2-small第0层AS/AV、context128、KV128、单一固定初态；未开展多状态独立重复，未验证长上下文或实际GPU/PIM自适应放置。",
-  "原始PAISE路径的PIM成本来自实际非零profile，不是本探针可直接调用的独立静态时延预测器，因此未虚构其自然预测误差。",
-  "参考耗时来自独立有限校准（各batch样本数见calibration-summary.csv），并非无误差真值；校准子段差异和正式均值漂移见calibration-summary.csv。",
-  "本轮主判据与旧图的eta绝对误差0.01不同，不能直接混画；旧判据仅作为theory-comparison.csv的独立列保留。",
-  "本轮没有修改核心模拟器、已有硬件模型、软件版本或历史结果。"]
- lines+=["","## 确认窗口敏感性（同一数据的探索性分析）","",
-  "主指标保持预先固定的连续8次确认；16/32次为发现周期性越界后增加的探索性分析，复用同一实际轨迹，不作为新增独立实验。每一项按K=N+H-1计算理论次数，逐组对照见stability-window-sensitivity.csv。","",
-  "| 连续确认次数H | 端点数 | 首次确认 | 持续至末尾 | 确认后越界 | 未确认 |",
+ lines+=["","## Model checks","",
+  "With a constant target, the signed timing error is delta * lambda^k. Round up to the first update within 1% and add seven confirmations.",
+  "Under disturbances, the error is delta * lambda^k + g_k, where g_k = lambda*g_(k-1) + (1-lambda)*(window_mean/mean_ref-1).",
+  f"The largest absolute step residual across all endpoints was {info['max_theory_trajectory_residual']:.3g}. This check uses measured disturbances to test the algebraic identity.",
+  f"The number of reversals across comparable adjacent bias magnitudes was {info['nonmonotone_adjacent_comparisons']}. Adjacent comparisons affected by censoring numbered {info['censored_adjacent_comparisons']}.",
+  "With negligible disturbance, confirmation counts increase in integer steps on a logarithmic scale with the initial error magnitude. Fluctuations can cancel errors or interrupt the confirmation window.","",
+  "## Scope","",
+  "The study uses layer 0 of GPT-2-small, AS and AV, context 128, KV capacity 128 and one initial state. Multi-state repeats, longer contexts and adaptive placement require separate measurements.",
+  "The PAISE path uses nonzero PIM profiles. The probe has no independent static predictor for estimating natural initial error.",
+  "The independent reference uses finite calibration runs. See calibration-summary.csv for sample counts, variation across calibration segments and drift in the evaluation mean.",
+  "The original absolute eta threshold of 0.01 appears separately in theory-comparison.csv because the primary criterion measures relative timing error.",
+  "The run retains the original simulator, hardware models, software versions and historical results."]
+ lines+=["","## Confirmation window sensitivity on the same observations","",
+  "The primary window is eight confirmations. Windows of 16 and 32 explore periodic threshold crossings in the same traces. The predicted count is K=N+H-1. See stability-window-sensitivity.csv.","",
+  "| Consecutive confirmations H | Endpoints | First confirmation | Sustained | Later crossing | Unconfirmed |",
   "|---:|---:|---:|---:|---:|---:|"]
  for h,v in info["confirmation_window_sensitivity"].items():
   lines.append(f"| {h} | {v['endpoints']} | {v['confirmed']} | {v['sustained_to_end']} | {v['later_exited']} | {v['censored']} |")
  if info.get("calibration_extension_used"):
-  lines[2:2]=["参考精度处理：batch2最初1024次参考未通过预设0.2%分段一致性门槛，原始失败记录和incomplete标记完整保留；另建计划以1280次参考重新采集，再完成对应正式观测与独立复核。主稳定判据1%、连续8次确认和预先固定的理论值均未调整。合格进程数与尝试总数分列，详见validation-summary.json。","",
-   f"实际尝试模拟器进程{info['attempted_physical_processes']}个，其中合格{info['fresh_physical_processes']}个；所有尝试的逐位核验次数{info['attempted_independent_bitwise_checks']}，用于正式分析的合格核验次数{info['independent_bitwise_checks']}。",""]
+  lines[2:2]=["For batch 2, the initial 1024 reference samples failed the 0.2% segment consistency check. The failure and incomplete marker remain in the archive. A separate run used 1280 reference samples, followed by evaluation and independent checks. The 1% threshold, eight confirmations and predicted counts stayed fixed. See validation-summary.json for attempted and accepted processes.","",
+   f"Simulator processes attempted, {info['attempted_physical_processes']}, of which {info['fresh_physical_processes']} passed. Bitwise checks across all attempts, {info['attempted_independent_bitwise_checks']}, of which the analysis uses {info['independent_bitwise_checks']}.",""]
  (out/"results.md").write_text("\n".join(lines)+"\n")
 def main():
  p=argparse.ArgumentParser();p.add_argument("--study",required=True);p.add_argument("--partial",action="store_true");a=p.parse_args()

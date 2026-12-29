@@ -18,7 +18,7 @@ weights=GPT2Weights(ROOT/a.weights_dir)
 tokenizer=GPT2Tokenizer(ROOT/a.weights_dir)
 assert tokenizer.encode("Hello world")==[15496,995]
 assert tokenizer.encode("Hello world!")==[15496,995,0]
-for text in ["I'm a language model.","  hello\n world\t","中文与 café 🙂","line\n\n end","trailing  "]:
+for text in ["I'm a language model.","  hello\n world\t","\u4e2d\u6587\u4e0e café 🙂","line\n\n end","trailing  "]:
     assert tokenizer.decode(tokenizer.encode(text))==text
 spec=SPECS["gpt2_small"];weights.validate_spec(spec)
 assert weights.file.get(weights.prefix+"h.0.attn.c_attn.weight").shape==(768,2304)

@@ -166,13 +166,13 @@ def main():
 def write_report(dest,report,rows,source):
  from datetime import datetime
  partial=report["status"]=="partial"
- lines=["# λ/batch补充实验结果"+("（部分数据预览）" if partial else ""),""]
- lines.append(f"已完成{report['complete_cells']}/84组新的模拟器实验；共{report['operator_endpoints']}个AS/AV端点。"
-              f"其中{report['stabilized_endpoints']}个达到稳定判据，{report['censored_endpoints']}个删失；"
-              f"{report['sustained_endpoints']}个从首段确认窗口起点到观测末尾始终达标。")
- lines+=["","λ=0.70至0.90，每隔0.01实际运行；batch=1、2、4、8。S=128、KV容量=128，滑动窗口8，"
-           "每组96次正式新观测。判据为abs(η−1.5)≤0.01连续8次更新，图中次数含确认段。",
-           "","## 各batch和算子的汇总","","| batch | 算子 | 达标/21 | 确认更新次数范围 | 最终误差均值 |",
+ lines=["# Lambda and batch size sweep"+(" (partial results)" if partial else ""),""]
+ lines.append(f"Completed {report['complete_cells']} of 84 simulator runs, covering {report['operator_endpoints']} AS/AV endpoints."
+              f"Of these, {report['stabilized_endpoints']} met the stability criterion and {report['censored_endpoints']} were censored. "
+              f"{report['sustained_endpoints']} stayed within tolerance from the first confirmation window to the end.")
+ lines+=["","The sweep covers λ from 0.70 to 0.90 in increments of 0.01 and batches 1, 2, 4 and 8. S and KV capacity are both 128. Each run uses an eight-sample window and "
+           "96 new observations. Confirmation requires abs(η−1.5)≤0.01 for eight consecutive updates. Counts include the confirmation window.",
+           "","## Results by batch size and operator","","| Batch | Operator | Confirmed / 21 | Confirmation update range | Mean final error |",
            "|---:|---|---:|---:|---:|"]
  for b in (1,2,4,8):
   for op in ("AS","AV"):
@@ -181,17 +181,17 @@ def write_report(dest,report,rows,source):
    good=[r["confirmed_update"] for r in rr if r["confirmed_update"] is not None]
    span=f"{min(good)}–{max(good)}" if good else "NR"
    lines.append(f"| {b} | {op} | {len(good)}/{len(rr)} | {span} | {np.mean([r['final_abs_error'] for r in rr]):.6f} |")
- lines+=["","## 原始计时和8点窗口的波动","","以下周期只描述λ=0.70这段96次新观测。",
-         "","| batch | 算子 | 原始CV(%) | 8点均值CV(%) | 观测内最短精确周期 |",
+ lines+=["","## Raw timing and eight-sample variation","","These periods describe the 96 observations at λ=0.70.",
+         "","| Batch | Operator | Raw CV (%) | Window mean CV (%) | Shortest exact period |",
          "|---:|---|---:|---:|---:|"]
  for r in rows:
   if r["lambda_hundredths"]==70:
    lines.append(f"| {r['batch']} | {r['operator']} | {r['sample_cv_percent']:.3f} | {r['window_ratio_cv_percent']:.3f} | {r['observed_exact_period_up_to32']} |")
- lines+=["","batch=8的2次周期可被8点窗口抵消，而batch=2的10次周期仍有残余波动；"
-         "因此原始CV相近，并不意味着η稳定次数相近。"
-         "这段固定形状仿真的周期不能作为真实系统随机噪声的独立样本。",
-         "","## 0.70、0.80、0.90的实测读数","",
-         "| λ | batch | AS确认更新/观测 | AV确认更新/观测 |",
+ lines+=["","The eight-sample mean cancels the two-step period at batch 8 but retains part of the ten-step period at batch 2. "
+         "As a result, similar raw CVs can yield different confirmation counts."
+         "The periodicity comes from fixed-shape simulation. It does not provide independent samples of physical system noise.",
+         "","## Observations at λ = 0.70, 0.80 and 0.90","",
+         "| λ | Batch | AS confirmation update / observation | AV confirmation update / observation |",
          "|---:|---:|---:|---:|"]
  for h in (70,80,90):
   for b in (1,2,4,8):
@@ -201,9 +201,9 @@ def write_report(dest,report,rows,source):
     r=rr.get(op)
     return "-" if r is None else "NR" if r["censored"] else f"{r['confirmed_update']} / {r['confirmed_observation']}"
    lines.append(f"| {h/100:.2f} | {b} | {value('AS')} | {value('AV')} |")
- lines+=["","全部21个λ的精确读数在stability-grid.csv；NR未填成某个次数，也未跨NR插值。",
-         "平滑线仅为PCHIP视觉连接，3D的batch轴采用log2间距显示1、2、4、8，未测batch没有数据。",
-         "","## 校准基准和波动","","| batch | 算子 | 128次参考均值(tick) | CV(%) | 4段均值范围(tick) |",
+ lines+=["","stability-grid.csv contains the 21 exact readings per series. NR denotes missing confirmation. Interpolation stops at these gaps.",
+         "PCHIP curves connect observations for display. The 3D batch axis uses log2 spacing for 1, 2, 4 and 8. Only measured batches appear.",
+         "","## Calibration and variation","","| Batch | Operator | Mean of 128 reference samples (ticks) | CV (%) | Range of four segment means (ticks) |",
          "|---:|---|---:|---:|---:|"]
  for r in report["calibration"]:
   lines.append(f"| {r['batch']} | {r['operator']} | {r['mean_ticks']:.3f} | {r['cv_percent']:.3f} | "
@@ -211,36 +211,36 @@ def write_report(dest,report,rows,source):
  checks=report["independent_bitwise_checks_grid"]
  calchecks=sum(json.loads(q.read_text())["independent_bitwise_checks"] for q in (source/"calibration").glob("b*/result.json"))
  gatechecks=sum(json.loads(q.read_text())["independent_bitwise_checks"] for q in (source/"equivalence").glob("b*/result.json"))
- lines+=["","## 验证证据","",
-         f"- 正式84组中，每次AS/AV实际执行与独立FP16参考逐位对比：共{checks}次检查。",
-         f"- 校准阶段{calchecks}次，KV128两端batch的原路径对照{gatechecks}次；合计{checks+calchecks+gatechecks}次。",
-         "- 分析脚本从每条新采集的计时独立重算全部η，验证窗口、更新编号、CSV/结果哈希。",
-         "- 已验证的有限稳定/理论对应和缺失点处理单元检查共8项；见unit-checks.log。",
-         "- 每个λ/batch只有1次运行；不构造独立重复误差棒。"]
+ lines+=["","## Validation","",
+         f"- Every AS and AV execution in the 84 runs was checked against an independent FP16 reference, for a total of {checks} bitwise comparisons.",
+         f"- Calibration checks numbered {calchecks} and original-path comparisons at the two endpoint batches with KV capacity 128 numbered {gatechecks}. Combined count, {checks+calchecks+gatechecks} checks.",
+         "- The analysis recalculates η from each recorded timing and checks the window, update index, CSV digests and result digests.",
+         "- Eight unit tests cover finite confirmation, theoretical counts and missing points. See unit-checks.log.",
+         "- Each lambda and batch combination has one run, so no replicate error bars are shown."]
  for b,r in report["deterministic_timing_audit"].items():
-  lines.append(f"- batch={b}：{r['completed_lambdas']}个λ已完成，实际物理计时序列种类为{r['distinct_actual_timing_sequences']}。")
+  lines.append(f"- batch={b} — {r['completed_lambdas']} lambda settings completed. Distinct physical timing sequences, {r['distinct_actual_timing_sequences']}.")
  before=json.loads((source/"provenance-before.json").read_text())
- lines+=["",f"Git基线：{before['git_head']}；分支：{before['branch']}。",
-         f"采集Python：{before['python'].splitlines()[0]}。库版本：{before['versions']}。",
-         f"gem5二进制SHA256：{before['guard']['vendor/gem5-pim/build/X86/gem5.opt']}。"]
+ lines+=["",f"Git baseline {before['git_head']}, branch {before['branch']}.",
+         f"Collection Python version {before['python'].splitlines()[0]}. Library version {before['versions']}.",
+         f"gem5 binary SHA-256 {before['guard']['vendor/gem5-pim/build/X86/gem5.opt']}."]
  after=source/"provenance-after.json"
  if after.exists():
   ar=json.loads(after.read_text())
-  lines.append(f"原始全文件完整性检查：{ar['baseline_inputs_sources_unchanged']}。")
+  lines.append(f"Initial integrity check {ar['baseline_inputs_sources_unchanged']}.")
   review=source/"validation-summary.json"
   if review.exists():
    verdict=json.loads(review.read_text())
-   lines.append(f"完整性复核：{verdict['status']}。唯一变化是独立M3结果汇总脚本scripts/summarize_m3_layout_batches.py；"
-     "本轮执行路径未引用该脚本。采集源码、输入、实际gem5二进制和其余134个受检文件均未变化。"
-     "原始study.json的incomplete标记及原始provenance-after.json已保留，详见validation-summary.json和对应差异文件。")
-   lines.append(f"运行后Git提交：{verdict['after_head']}；本轮运行相关文件的哈希保持一致。")
- lines+=["","## 结论的适用范围","",
-         "这组实验用于观察受控初始预测偏差下的η更新机制。目标比值1.5由新测校准均值定义，"
-         "不是原始PAISE预测器自然误差的测量。有限8次确认不等于永久稳定；"
-         "batch对波动的影响可以非单调。这里未实现η驱动的在线GPU/PIM选择，不能据此声称完整LLM-PTP已复现，"
-         "也不能仅凭η稳定为Fig.7曲线下降归因。长上下文、其他模型和端到端调度收益仍需单独补实验。",
-         "","图形文件为lambda-stability、lambda-batch-stability-3d、lambda-batch-stability-grid的PNG/SVG/PDF三种格式。"
-         "完整推导、程序结构和复现命令见docs/r2c2-lambda-batch-20261024.md。"]
+   lines.append(f"Integrity review {verdict['status']}. The only change was to scripts/summarize_m3_layout_batches.py, an independent M3 reporting script. "
+     "The run never imports it. The collection code, inputs, gem5 binary and 134 other checked files were unchanged."
+     "The original study.json incomplete marker and provenance-after.json remain available. See validation-summary.json and the corresponding diffs.")
+   lines.append(f"Git revision after the run {verdict['after_head']}. Digests of the run dependencies matched.")
+ lines+=["","## Interpretation","",
+         "These runs track η under controlled initial bias. The newly measured calibration mean defines the target ratio of 1.5. "
+         "The experiment does not estimate natural PAISE prediction error. Eight confirmations establish a finite observation window. "
+         "The effect of batch size can be nonmonotonic. This probe observes fixed PIM execution without η-driven device selection. "
+         "Convergence alone cannot explain Figure 7. Longer contexts, other models and end-to-end gains require separate evidence.",
+         "","The plots lambda-stability, lambda-batch-stability-3d and lambda-batch-stability-grid are available in PNG, SVG and PDF."
+         "See docs/r2c2-lambda-batch-20261024.md for derivations, program structure and run commands."]
  (dest/"results.md").write_text("\n".join(lines)+"\n")
 
 def draw(out,rows,n,partial):

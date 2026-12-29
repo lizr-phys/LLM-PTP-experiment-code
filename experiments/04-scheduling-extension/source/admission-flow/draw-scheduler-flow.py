@@ -22,9 +22,9 @@ ACCENT = "#226975"
 FALLBACK = "#98642C"
 
 LANES = (
-    ("offline", "离线标定与选路", 3.0, 31.0, "#F2F6FB"),
-    ("admission", "请求入场", 38.0, 24.5, "#F5F7F9"),
-    ("decode", "逐步解码（每步遍历各层）", 66.2, 30.8, "#F0F7F7"),
+    ("offline", "Offline calibration and routing", 3.0, 31.0, "#F2F6FB"),
+    ("admission", "Request admission", 38.0, 24.5, "#F5F7F9"),
+    ("decode", "Decoding across all layers", 66.2, 30.8, "#F0F7F7"),
 )
 STYLE = {
     "process": ("#FFFFFF", "#A2B5C7"),
@@ -49,35 +49,35 @@ class Node:
 
 
 NODES = {
-    "calibrate": Node("offline", 18.5, 73.8, 25.0, 8.4, "按硬件、模型、B、C 标定",
-                      ("GPU 架构模型 + PIMSimulator 采样",)),
-    "enumerate": Node("offline", 18.5, 61.0, 25.0, 9.6, "枚举 AS、AV 的放置方案",
-                      ("全 GPU、整段 PIM、冻结旧前缀", "分别设容量和使用 PIM 的层数")),
-    "estimate": Node("offline", 18.5, 48.0, 25.0, 9.4, "按容量与 PIM 行预算联合选路",
-                     ("估算完成 R 步的时延", "含首次布局与逐步执行开销")),
-    "pays_off": Node("offline", 18.5, 35.6, 24.2, 11.1, "计入额外预算后\n候选快于原 EMA？", style="decision"),
-    "store_plan": Node("offline", 12.1, 22.25, 10.8, 6.4, "记录候选方案", style="approved"),
-    "store_ema": Node("offline", 25.0, 22.25, 10.8, 6.4, "记为原 EMA", style="legacy"),
-    "route_table": Node("offline", 18.5, 12.2, 25.0, 5.4, "按模型、B、C、R 保存路由表", style="table"),
-    "request": Node("admission", 50.25, 73.8, 19.8, 8.4, "收到生成请求",
-                    ("读取模型、B、C 和固定 R（若有）",)),
-    "prefill": Node("admission", 50.25, 61.0, 19.8, 8.4, "执行共用预填充",
-                    ("得到首步前已有的旧 KV",)),
-    "eligible": Node("admission", 50.25, 48.8, 21.6, 11.2, "固定 R 且命中\n已批准方案？", style="decision"),
-    "layout": Node("admission", 50.25, 34.0, 19.8, 8.9, "按计划布置 KV",
-                   ("所需 PIM 数据和地址表装入一次",), "approved"),
-    "ema": Node("admission", 50.25, 21.3, 19.8, 8.9, "执行原 EMA 路线",
-                ("用 PIM 完成观测修正其预测成本",), "legacy"),
-    "write_kv": Node("decode", 80.9, 73.8, 23.0, 8.4, "GPU 写入本层新增 KV",
-                     ("冻结前缀保持只读", "整段 PIM 路径按需更新镜像"), "active"),
-    "as_scores": Node("decode", 80.9, 62.55, 23.0, 8.6, "AS 计算注意力分数",
-                       ("分段时 PIM 算旧 K，GPU 算新增 K", "拼接两段分数"), "active"),
-    "softmax": Node("decode", 80.9, 51.8, 23.0, 6.6, "全序列做一次 softmax", style="active"),
-    "av_values": Node("decode", 80.9, 41.0, 23.0, 8.6, "AV 用注意力权重聚合 V",
-                       ("分段时 PIM 聚合旧 V，GPU 聚合新增 V", "两个部分和相加"), "active"),
-    "next_token": Node("decode", 80.9, 29.8, 23.0, 6.2, "完成全部层后输出本步词元", style="active"),
-    "finished": Node("decode", 80.9, 20.3, 23.0, 7.4, "已完成 R 步？", style="decision"),
-    "result": Node("decode", 80.9, 11.8, 23.0, 5.5, "返回生成结果", style="approved"),
+    "calibrate": Node("offline", 18.5, 73.8, 25.0, 8.4, "Profile each device, model, B and C",
+                      ("GPU model + PIMSimulator samples",)),
+    "enumerate": Node("offline", 18.5, 61.0, 25.0, 9.6, "Enumerate AS and AV placements",
+                      ("GPU, full PIM or frozen prefix", "Set PIM capacity and layer count")),
+    "estimate": Node("offline", 18.5, 48.0, 25.0, 9.4, "Check capacity and PIM row limits",
+                     ("Estimate latency for R steps", "Include layout and decoding")),
+    "pays_off": Node("offline", 18.5, 35.6, 24.2, 11.1, "Faster than EMA\nafter overhead?", style="decision"),
+    "store_plan": Node("offline", 12.1, 22.25, 10.8, 6.4, "Keep candidate", style="approved"),
+    "store_ema": Node("offline", 25.0, 22.25, 10.8, 6.4, "Keep EMA", style="legacy"),
+    "route_table": Node("offline", 18.5, 12.2, 25.0, 5.4, "Index by model, B, C and R", style="table"),
+    "request": Node("admission", 50.25, 73.8, 19.8, 8.4, "Receive request",
+                    ("Read model, B, C and fixed R if known",)),
+    "prefill": Node("admission", 50.25, 61.0, 19.8, 8.4, "Run shared prefill",
+                    ("Retain the existing KV prefix",)),
+    "eligible": Node("admission", 50.25, 48.8, 21.6, 11.2, "Fixed R and an\napproved route?", style="decision"),
+    "layout": Node("admission", 50.25, 34.0, 19.8, 8.9, "Place KV as planned",
+                   ("Load PIM data and mapping once",), "approved"),
+    "ema": Node("admission", 50.25, 21.3, 19.8, 8.9, "Use the EMA policy",
+                ("Update cost after PIM completion",), "legacy"),
+    "write_kv": Node("decode", 80.9, 73.8, 23.0, 8.4, "Append KV on the GPU",
+                     ("Keep the prefix read-only", "Update the full PIM copy as needed"), "active"),
+    "as_scores": Node("decode", 80.9, 62.55, 23.0, 8.6, "AS computes scores",
+                       ("PIM reads old K, GPU reads new K", "Concatenate both score vectors"), "active"),
+    "softmax": Node("decode", 80.9, 51.8, 23.0, 6.6, "Apply softmax once", style="active"),
+    "av_values": Node("decode", 80.9, 41.0, 23.0, 8.6, "AV aggregates weighted values",
+                       ("PIM reads old V, GPU reads new V", "Add both partial sums"), "active"),
+    "next_token": Node("decode", 80.9, 29.8, 23.0, 6.2, "Emit the token after the last layer", style="active"),
+    "finished": Node("decode", 80.9, 20.3, 23.0, 7.4, "R steps done?", style="decision"),
+    "result": Node("decode", 80.9, 11.8, 23.0, 5.5, "Return output", style="approved"),
 }
 
 
@@ -97,17 +97,17 @@ EDGES = (
     Edge("calibrate", "enumerate"),
     Edge("enumerate", "estimate"),
     Edge("estimate", "pays_off"),
-    Edge("pays_off", "store_plan", ((12.1, 32.98), (12.1, 25.45)), "是", (10.65, 29.3), ACCENT),
-    Edge("pays_off", "store_ema", ((25.0, 33.03), (25.0, 25.45)), "否", (26.45, 29.3), FALLBACK),
+    Edge("pays_off", "store_plan", ((12.1, 32.98), (12.1, 25.45)), "Yes", (10.65, 29.3), ACCENT),
+    Edge("pays_off", "store_ema", ((25.0, 33.03), (25.0, 25.45)), "No", (26.45, 29.3), FALLBACK),
     Edge("store_plan", "route_table", ((12.1, 19.05), (12.1, 14.9)), color=ACCENT),
     Edge("store_ema", "route_table", ((25.0, 19.05), (25.0, 14.9)), color=FALLBACK),
     Edge("route_table", "eligible", ((31.0, 12.2), (36.0, 12.2), (36.0, 48.8), (39.45, 48.8)),
          dashed=True),
     Edge("request", "prefill"),
     Edge("prefill", "eligible"),
-    Edge("eligible", "layout", label="是", label_at=(51.95, 41.0), color=ACCENT),
+    Edge("eligible", "layout", label="Yes", label_at=(51.95, 41.0), color=ACCENT),
     Edge("eligible", "ema", ((44.45, 46.21), (38.9, 46.21), (38.9, 21.3), (40.35, 21.3)),
-         "否", (41.1, 44.3), FALLBACK),
+         "No", (41.1, 44.3), FALLBACK),
     Edge("layout", "write_kv", ((60.15, 34.0), (64.3, 34.0), (64.3, 73.8), (69.4, 73.8)), color=ACCENT),
     Edge("ema", "result", ((50.25, 16.85), (50.25, 11.8), (69.4, 11.8)), color=FALLBACK),
     Edge("write_kv", "as_scores", color=ACCENT),
@@ -115,9 +115,9 @@ EDGES = (
     Edge("softmax", "av_values", color=ACCENT),
     Edge("av_values", "next_token", color=ACCENT),
     Edge("next_token", "finished", color=ACCENT),
-    Edge("finished", "result", label="是", label_at=(82.55, 15.65), color=ACCENT),
+    Edge("finished", "result", label="Yes", label_at=(82.55, 15.65), color=ACCENT),
     Edge("finished", "write_kv", ((92.4, 20.3), (95.25, 20.3), (95.25, 73.8), (92.4, 73.8)),
-         "否，下一步", (94.0, 47.1), ACCENT, visual_label="否\n下\n一\n步"),
+         "No, continue", (94.0, 47.1), ACCENT, visual_label="No\nNext\nstep"),
 )
 
 
@@ -182,8 +182,8 @@ def main():
     ax = figure.add_axes((0, 0, 1, 1), xlim=(0, 100), ylim=(0, 100))
     ax.set_axis_off()
 
-    label(ax, 3.05, 94.8, "冻结 KV 前缀的 GPU/PIM 调度流程", 22, bold=True, align="left")
-    label(ax, 3.05, 88.7, "B 为批量，C 为初始上下文长度，R 为固定解码步数",
+    label(ax, 3.05, 94.8, "GPU/PIM scheduling with a frozen KV prefix", 22, bold=True, align="left")
+    label(ax, 3.05, 88.7, "B denotes batch size, C the initial context length and R the fixed decoding length.",
           10.5, color=MUTED, align="left")
     for _, title, left, width, fill in LANES:
         ax.add_patch(FancyBboxPatch((left, 7.8), width, 75.7, boxstyle="round,pad=0,rounding_size=1.05",
@@ -195,7 +195,7 @@ def main():
     for node in NODES.values():
         draw_node(ax, node)
 
-    label(ax, 3.05, 4.0, "固定长度调度原型。启用候选时比较原 EMA，热图中的加速比以同工况重建 PAISE 为分母。",
+    label(ax, 3.05, 4.0, "Admission uses EMA as the baseline. The heatmap reports speedup over matched PAISE.",
           9, color=MUTED, align="left")
     figure.savefig(HERE / "scheduler-flow.png", dpi=300)
     figure.savefig(HERE / "scheduler-flow.pdf")

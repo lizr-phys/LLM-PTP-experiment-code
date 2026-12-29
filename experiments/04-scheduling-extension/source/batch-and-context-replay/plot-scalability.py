@@ -67,15 +67,15 @@ def render(results):
 
     mpl.rcParams.update({"font.family": "DejaVu Sans", "pdf.fonttype": 42})
     fig = plt.figure(figsize=(183 / 25.4, 124 / 25.4), facecolor="white")
-    fig.text(0.089, 0.924, "批量和上下文变化下的加速比", fontproperties=BOLD, fontsize=19, color=INK)
-    fig.text(0.089, 0.863, "整请求时延   ·   每序列解码 32 步   ·   同工况 PAISE 为 1×",
+    fig.text(0.089, 0.924, "Speedup by batch size and context", fontproperties=BOLD, fontsize=19, color=INK)
+    fig.text(0.089, 0.863, "Request latency   ·   32 steps per sequence   ·   PAISE = 1×",
              fontproperties=REGULAR, fontsize=10, color=MUTED)
 
     for panel_index, (model, name, layers, batches, contexts) in enumerate(PANELS):
         x = (0.089, 0.516)[panel_index]
         width = 0.358
         ax = fig.add_axes((x, 0.262, width, 0.475))
-        fig.text(x, 0.770, f"{name}  ·  {layers} 层", fontproperties=BOLD, fontsize=12, color=INK)
+        fig.text(x, 0.770, f"{name}  ·  {layers} layers", fontproperties=BOLD, fontsize=12, color=INK)
         values = np.array([[results.get((model, batch, context), np.nan) for context in contexts]
                            for batch in batches])
         ax.pcolormesh(np.arange(len(contexts) + 1), np.arange(len(batches) + 1),
@@ -92,7 +92,7 @@ def render(results):
         for i, row in enumerate(values):
             for j, speedup in enumerate(row):
                 if np.isnan(speedup):
-                    ax.text(j + 0.5, i + 0.5, "缺记录", ha="center", va="center", color=MUTED,
+                    ax.text(j + 0.5, i + 0.5, "Missing", ha="center", va="center", color=MUTED,
                             fontproperties=REGULAR, fontsize=9)
                     continue
                 red, green, blue, _ = cmap(norm(speedup))
@@ -102,9 +102,9 @@ def render(results):
                 ax.text(j + 0.5, i + 0.5, f"{speedup:.{digits}f}×", ha="center", va="center",
                         fontproperties=BOLD, fontsize=15, color=text_color)
 
-    fig.text(0.029, 0.500, "批量大小", ha="center", va="center", rotation=90,
+    fig.text(0.029, 0.500, "Batch size", ha="center", va="center", rotation=90,
              fontproperties=REGULAR, fontsize=10, color=INK)
-    fig.text(0.482, 0.162, "初始上下文长度（tokens）", ha="center",
+    fig.text(0.482, 0.162, "Initial context (tokens)", ha="center",
              fontproperties=REGULAR, fontsize=10, color=INK)
     cax = fig.add_axes((0.908, 0.262, 0.017, 0.475))
     bar = fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, ticks=ticks,
@@ -114,11 +114,11 @@ def render(results):
     cax.tick_params(labelsize=7.5, colors=MUTED, length=2.2, pad=2.5)
 
     fig.add_artist(plt.Line2D((0.089, 0.972), (0.124, 0.124), transform=fig.transFigure, color=RULE, lw=0.6))
-    fig.text(0.089, 0.090, "加速比 = PAISE 时延 ÷ 改进调度时延。整请求含预填充、解码和 KV 布局，候选计入调度查表。",
+    fig.text(0.089, 0.090, "Speedup = PAISE time / scheduler time. Request latency includes prefill, decoding, KV layout and any route lookup.",
              fontproperties=REGULAR, fontsize=8, color=MUTED)
-    fig.text(0.089, 0.058, "PAISE 的 KV 容量在 GPT-2 固定为 1024，在 Llama2 随上下文使用 512 或 2048。",
+    fig.text(0.089, 0.058, "PAISE reserves 1024 tokens for GPT-2 and either 512 or 2048 for Llama 2, depending on context.",
              fontproperties=REGULAR, fontsize=8, color=MUTED)
-    fig.text(0.089, 0.026, "采用 PIMSimulator 原生采样、GPU 架构模型及全解码层时延回放。",
+    fig.text(0.089, 0.026, "Full-decoder timing replay combines native PIMSimulator samples and GPU model estimates.",
              fontproperties=REGULAR, fontsize=8, color=MUTED)
     fig.savefig(HERE / "paise-scalability-heatmap.png", dpi=300)
     fig.savefig(HERE / "paise-scalability-heatmap.pdf")

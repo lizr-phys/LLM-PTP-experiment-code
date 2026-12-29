@@ -134,20 +134,20 @@ def analyze(out,partial=False):
         period_confirmation_mismatches=sum(x["period_confirmation_matches"] is False for x in results),
         period_forecast_max_eta_error=max((x["period_max_eta_forecast_error"] for x in results if x["period_max_eta_forecast_error"] is not None),default=None))
     plots(derived,results)
-    lines=["# 大batch/长上下文：固定PIM放置下的收敛对照","",
-      f"完成{processes}/{len(plan['cases'])}个实际PIM进程，形成{len(results)}/{42*len(plan['cases'])}个算子/λ端点。",
-      f"首次确认{report['confirmed_endpoints']}，未确认{report['censored_endpoints']}，持续至末尾{report['sustained_to_end']}。",
-      f"独立闭式展开最大残差{report['independent_closed_form_max_residual']:.3g}；"
-      f"含预热的PIM逐位核验{checks}次。","",
-      "每个进程真实执行80个固定形状AS/AV片段；21个λ状态在每个实际片段完成后在线更新。"
-      "这些状态共享同一扰动序列，不是252个独立物理进程或统计重复。",
-      "稳定标准为相对独立参考均值误差≤1%、连续8个有效更新；r=8、初始低估99%，"
-      "物理KV容量1024。理论次数在采样前登记，缺失/未确认保持空值，不填成80或0。",
-      "时间是从正式采样起点到确认片段末尾的模拟时间，包含KV维护、AS、scale/softmax和AV；"
-      "初始化与8步预热另列，宿主机过滤器计算不计作模拟硬件时间。",
-      "所有进程的前32步记录与原固定策略逐字节一致，证明旁路观测器没有改变物理执行。",
-      "本组用于隔离估计器收敛，不用于声称GPU/PIM闭环性能；完整策略结果另见主实验。",
-      "","| B | C | 算子 | λ | 理论确认更新 | 实际确认更新 | 理论ms | 实际ms |",
+    lines=["# Fixed-PIM convergence at larger batches and longer contexts","",
+      f"Completed {processes}/{len(plan['cases'])} PIM processes covering {len(results)}/{42*len(plan['cases'])} operator and lambda endpoints.",
+      f"Of these, {report['confirmed_endpoints']} reached confirmation, {report['censored_endpoints']} remained unconfirmed and {report['sustained_to_end']} stayed within tolerance to the end.",
+      f"Maximum closed-form residual {report['independent_closed_form_max_residual']:.3g}. "
+      f"The run included {checks} bitwise PIM checks with warm-up.","",
+      "Each process executes 80 fixed-shape AS/AV segments and updates 21 lambda states after every completed segment."
+      "These states share a disturbance history. The 252 observations come from shared process runs.",
+      "Confirmation requires eight updates within 1% of an independent reference, with r=8, 99% initial underestimation and "
+      "KV capacity 1024. Theoretical counts were fixed before sampling. Missing or unconfirmed values remain blank.",
+      "Simulated time runs from the first evaluation sample to the end of the confirmation segment, including KV maintenance, AS, scaling, softmax and AV. "
+      "Initialization and eight warm-ups appear separately. Host filtering time is excluded.",
+      "The first 32 steps of every process match the original fixed policy byte for byte. The observer preserved physical execution.",
+      "This study isolates estimator convergence. The main experiments cover closed-loop performance.",
+      "","| B | C | Operator | λ | Predicted update | Observed update | Predicted ms | Observed ms |",
       "|---:|---:|---|---:|---:|---:|---:|---:|"]
     display_context=max((r["context"] for r in results),default=1024)
     for r in results:
@@ -155,13 +155,13 @@ def analyze(out,partial=False):
             k="NR" if r["censored"] else str(r["actual_confirmed_update"])
             elapsed="NR" if r["actual_elapsed_ms"] is None else f"{r['actual_elapsed_ms']:.6f}"
             lines.append(f"|{r['batch']}|{r['context']}|{r['operator']}|0.8|{r['ideal_confirmed_update']}|{k}|{r['ideal_elapsed_ms']:.6f}|{elapsed}|")
-    lines+=["","## 独立周期预测与平滑线","",
-      f"先完成的独立校准为{report['period_forecast_endpoints']}个端点提供周期预测；"
-      f"确认次数不一致{report['period_confirmation_mismatches']}个，最大η轨迹差{report['period_forecast_max_eta_error']}。",
-      "该预测在对应过程开始前登记，只用校准轨迹识别周期，未用目标数据拟合；假设周期和预热后的相位保持。",
-      "理想更新次数、独立周期预测、用实测扰动进行的代数重建分别保留在CSV，不能把代数一致性当成独立预测。",
-      "图中保留λ=.70至.90每隔.01的全部21个真实在线状态；PCHIP线仅作视觉引导。"
-      "确认次数本身是离散整数，平滑线和3D网格连接不产生额外实测点，也不跨越未确认区域。"]
+    lines+=["","## Independent period prediction and smoothing","",
+      f"Independent calibration supplied period predictions for {report['period_forecast_endpoints']} endpoints. "
+      f"Confirmation counts differed for {report['period_confirmation_mismatches']} endpoints. Maximum η difference, {report['period_forecast_max_eta_error']}.",
+      "Only the calibration history informed the period estimate recorded before each target run. Prediction assumes a stable period and post-warm-up phase.",
+      "The CSV separates ideal counts, independent period predictions and algebraic reconstruction using observed disturbances.",
+      "All 21 online λ states from 0.70 to 0.90 in steps of 0.01 are plotted. PCHIP lines guide the eye."
+      "Confirmation counts are integers. Interpolation adds no samples and stops at unconfirmed regions."]
     (derived/"results.md").write_text("\n".join(lines)+"\n")
     dump(derived/"analysis.json",report);return report
 

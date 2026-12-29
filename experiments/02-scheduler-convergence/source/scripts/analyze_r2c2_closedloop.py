@@ -520,71 +520,71 @@ def plots(out,derived,cases,ops,pairs,partial):
     dump(derived/"figure-exports.json",exports);dump(derived/"layout-qa.json",qa)
 
 def write_report(derived,report,cases,ops,pairs):
-    lines=["# η参与实际调度：实验与理论对照","",
-      f"状态{report['status']}：{report['completed_cases']}/{report['planned_cases']}个策略条件，"
-      f"{report['operator_endpoints']}个算子端点，{report['paired_performance_rows']}行性能比较。",
-      "各策略独立运行gem5，相同输入构成配对；core/growth各3组输入，scale每个形状1组。前序合格条件复用不计为新增重复。","",
-      "## 理论与数据校验","",
-      f"- 策略进程PIM逐位核验{report['pim_bitwise_checks']}次、GPU数值核验{report['gpu_numerical_checks']}次；含各进程8步预热。",
-      f"- 独立合格参考{report['qualified_reference_processes']}个进程、PIM核验{report['qualified_reference_pim_checks']}次，另行计数。",
-      f"- 独立闭式展开重建EMA的最大残差{report['max_feedback_residual']:.3g}，属于代数一致性。",
-      f"- 无扰动理论与实际首次GPU选择不一致的端点{report['first_switch_theory_mismatches']}个。",
-      f"- 完整片段累计时间独立预测的最大相对偏差{100*report['max_abs_total_theory_relative_error']:.4f}%。",
-      f"- 完整周期校准独立外推{report['aligned_calibration_forecast_endpoints']}个端点，最大逐样本差{report['aligned_calibration_max_sample_error_ticks']}tick。",
-      f"- 旧160次轨迹对新1280次轨迹的探索性外推{report['calibration_period_forecast_endpoints']}个端点，最大差{report['calibration_period_forecast_max_error_ticks']}tick。登记时目标采集已开始，不称为采样前预注册。","",
-      "## 核心性能：λ=0.8、seed7、受控低估99%","",
-      "| batch | 策略 | 正式片段加速比 | 含初始化与预热 | 独立模型 | 节省ms | 额外开销预算ns/决策 |",
+    lines=["# Measured and predicted scheduling behavior with η","",
+      f"Status {report['status']} — {report['completed_cases']}/{report['planned_cases']} policy conditions, "
+      f"{report['operator_endpoints']} operator endpoints and {report['paired_performance_rows']} performance comparisons.",
+      "Policies run in separate gem5 processes with matched inputs. Core and growth use three inputs each, and scale uses one per shape. Reused runs count once.","",
+      "## Model and data checks","",
+      f"- Policy runs completed {report['pim_bitwise_checks']} PIM bitwise checks and {report['gpu_numerical_checks']} GPU numerical checks, including eight warm-up steps per process.",
+      f"- Independent references used {report['qualified_reference_processes']} accepted processes and {report['qualified_reference_pim_checks']} separately counted checks.",
+      f"- Maximum EMA reconstruction residual from the closed form, {report['max_feedback_residual']:.3g}. This measures algebraic consistency.",
+      f"- Endpoints where the first GPU choice differed from the constant-target prediction, {report['first_switch_theory_mismatches']}.",
+      f"- Maximum relative error in independently predicted segment time, {100*report['max_abs_total_theory_relative_error']:.4f}%.",
+      f"- Full-period calibration extrapolated to {report['aligned_calibration_forecast_endpoints']} endpoints with a maximum sample difference of {report['aligned_calibration_max_sample_error_ticks']} ticks.",
+      f"- Exploratory extrapolation from 160 to 1280 observations covered {report['calibration_period_forecast_endpoints']} endpoints with a maximum difference of {report['calibration_period_forecast_max_error_ticks']} ticks. Collection was already in progress when the comparison was specified.","",
+      "## Core performance with λ = 0.8, seed 7 and 99% underestimation","",
+      "| Batch | Policy | Evaluation speedup | Including initialization and warm-up | Independent model | Savings (ms) | Overhead budget (ns/decision) |",
       "|---:|---|---:|---:|---:|---:|---:|"]
     for p in pairs:
         if p["tag"]=="core" and p["lambda_value"]==.8 and p["seed"]==7:
             lines.append(f"|{p['batch']}|{p['mode']}|{p['actual_speedup']:.6f}|{p['inclusive_initialization_warmup_speedup']:.6f}|"
                 f"{p['modeled_speedup']:.6f}|{p['saved_ms']:.6f}|{p['break_even_extra_ns_per_operator_decision']:.3f}|")
-    lines+=["","加速比为固定η策略累计时间/本策略时间。预算是收益耗尽前可承受的额外成本，并非实测反馈硬件开销。"
-      "初始化与预热计入敏感性比较；独立校准仍是单独实验阶段，不能自动认为部署校准免费。","",
-      "## 决策切换与预测精度","",
-      "| batch | λ | 算子 | 理论首次GPU步 | 实际首次GPU步 | 有效更新 | 末尾预测误差 | 连续8次达到1% |",
+    lines+=["","Speedup divides the fixed-η time by policy time. The budget is the added cost that would consume all savings. Measuring actual feedback hardware cost requires a separate test."
+      "The sensitivity analysis includes initialization and warm-up. Independent calibration is a separate phase whose deployment cost depends on reuse.","",
+      "## Device switching and prediction accuracy","",
+      "| Batch | λ | Operator | Predicted first GPU step | Observed first GPU step | Updates | Final prediction error | Eight updates within 1% |",
       "|---:|---:|---|---:|---:|---:|---:|---|"]
     for r in ops:
         if r["tag"]=="core" and r["seed"]==7 and r["mode"]=="online":
-            hit="未确认" if r["actual_confirmed_PIM_updates"] is None else str(r["actual_confirmed_PIM_updates"])
+            hit="Unconfirmed" if r["actual_confirmed_PIM_updates"] is None else str(r["actual_confirmed_PIM_updates"])
             lines.append(f"|{r['batch']}|{r['lambda_value']:.1f}|{r['operator']}|{r['ideal_first_gpu']}|{r['actual_first_gpu']}|"
                 f"{r['completed_updates']}|{100*r['final_error_vs_independent_model']:.4f}%|{hit}|")
-    lines+=["","η仅在已选且已完成的PIM任务后更新。切到GPU后可能停止观测，因此决定稳定与达到预测精度必须分开。"
-      "未确认保留空值，固定η策略没有EMA确认次数。补充固定PIM实验隔离估计器收敛，另见独立补充目录。","",
-      "## batch与上下文","",
-      "| batch | context | 策略 | 实际加速比 | 独立模型 | 含初始化与预热 |",
+    lines+=["","Only completed PIM tasks update η. Switching to the GPU can stop observations, so a stable device choice and an accurate prediction are separate outcomes."
+      "Blank values indicate no confirmation. Fixed η has no EMA confirmation count. The fixed-PIM study isolates estimator convergence.","",
+      "## Batch size and context","",
+      "| Batch | Context | Policy | Measured speedup | Independent model | With initialization and warm-up |",
       "|---:|---:|---|---:|---:|---:|"]
     for p in pairs:
         if p["tag"]=="scale":
             lines.append(f"|{p['batch']}|{p['context']}|{p['mode']}|{p['actual_speedup']:.6f}|{p['modeled_speedup']:.6f}|"
                 f"{p['inclusive_initialization_warmup_speedup']:.6f}|")
-    lines+=["","扩展组B=4/8/16/32、C=128/512/1024、物理容量1024，每个策略32步、seed7。"
-      "图中时间为一个完整batch片段，不是每请求延迟。增长组C=128—191、物理容量256、64步。","",
-      "## 对审稿问题的解释","",
-      "1. 连续PIM观测下，理想预测误差z_n=δλ^n。固定其他条件，初始误差绝对值越大，确认一般越慢且呈台阶变化。"
-      "闭环停止观测时不能继续增加理论更新数。λ与batch的固定PIM对照用21个在线状态共享实测流，不能计作252个独立物理进程。",
-      "2. 每组提供算子级、每步及完整时间理论：operator-theory-comparison.csv、per-step-theory.csv、"
-      "case-summary.csv及paired-performance.csv。实测扰动代数重建与独立预测分开报告。",
-      "3. fig7-trend-diagnostics.csv给出末16步节省、设备差异率和累计比值恒等式。"
-      "下一步加速比低于此前累计值才使累计值下降；η不再变化本身不足以证明Fig.7下降原因。"
-      "受控压力组也可能持续节省、累计收益上升，须如实报告条件差异。","",
-      "## 范围与限制","",
-      "- 预训练GPT2第0层AS/AV片段、随机token上下文；未完成全12层自回归生成、Llama2或语言质量评价。",
-      "- GPU使用既有架构时间模型，PIM执行实际命令和内核；缺少实体GPU校准与硬件反馈成本。",
-      "- 使用Algorithm1的时间量纲一致特例u=G−ηP0，未重建完整horizon和容量分配。正文η乘收益仅判断正负时不会改变决定，修稿需统一。",
-      "- 所有策略维护canonical KV与驻留PIM镜像，实际费用计入每步，结论限于此驻留方案。",
-      "- −99%是人为极端低估，另有−80%、0%、+80%对照，不能当作自然预测误差下的论文收益。",
-      "- 硬件保留512GB/s，与稿件1TB/s不同；本轮不能声称原Fig.7或论文最终性能已复现。",
-      "- 3组输入用于状态稳健性检查；确定性时序未虚构置信区间，scale单输入不支持总体统计结论。","",
-      "原始轨迹、实际命令、退出码、源码/输入哈希和失败校准保留。数据完整性通过不等于审稿问题全部闭环。"]
-    lines+=["","## 完整设备序列与η预测差异","",
-      f"对照{report['complete_operator_decisions']}次正式算子决定，独立模型与实际设备选择不同"
-      f"{report['complete_path_theory_mismatches']}次，涉及{report['cases_with_path_theory_mismatch']}个条件；"
-      f"最大η轨迹预测差{report['max_abs_eta_independent_forecast_error']:.6g}。",
-      "首次GPU切换一致不代表后续整条轨迹一致。接近设备边界时，PIM周期扰动或增长形状的结构预测偏差可能改变后续一次选择，"
-      "进而改变可获得的PIM反馈及后续η。此处是需要解释的模型偏差，不是用实测扰动重建EMA的浮点残差。",
-      "逐步实际/理论AS与AV选择、η和差异标记见per-step-theory.csv；算子级不同步数与末尾预测差见operator-theory-comparison.csv。",
-      "","| 组别 | B | seed | 策略 | 不同设备决定数 | 最大η预测差 |",
+    lines+=["","The scale sweep uses batches 4, 8, 16 and 32, contexts 128, 512 and 1024, capacity 1024, 32 steps per policy and seed 7."
+      "Times cover a complete batch segment. The growth runs cover contexts 128–191, capacity 256 and 64 steps.","",
+      "## Interpretation","",
+      "1. Under continuous PIM observation, the ideal prediction error is z_n=δλ^n. With other factors fixed, a larger initial error generally increases the confirmation count in steps."
+      "Updates stop when feedback stops. The fixed-PIM sweep shares one measured stream across 21 online states. The 252 observations therefore have shared histories.",
+      "2. Operator, step and total-time predictions appear in operator-theory-comparison.csv, per-step-theory.csv, "
+      "case-summary.csv and paired-performance.csv. The reports distinguish reconstruction from measured disturbances and independent predictions.",
+      "3. fig7-trend-diagnostics.csv reports savings over the last 16 steps, device disagreement rates and the cumulative ratio identity."
+      "Cumulative speedup decreases when the next step falls below the previous cumulative speedup. A stationary η alone cannot explain the decline in Figure 7."
+      "Under some stress conditions, sustained savings increase cumulative speedup. Interpret each condition separately.","",
+      "## Scope and limitations","",
+      "- The probe uses pretrained GPT-2 layer 0, AS and AV segments and random tokens. Full 12-layer generation, Llama 2 and language quality lie outside this probe.",
+      "- GPU timing uses the architecture model. PIM executes commands and kernels. Physical GPU calibration and feedback hardware cost remain separate measurements.",
+      "- The probe uses the time-based special case u=G−ηP0 of Algorithm 1. It omits full-horizon capacity allocation. A positive multiplier on the entire score would preserve its sign.",
+      "- Every policy maintains canonical KV and a resident PIM copy. Step times include both costs.",
+      "- The −99% setting imposes extreme underestimation. The −80%, 0% and +80% controls help distinguish stress behavior from natural prediction error.",
+      "- The link runs at 512 GB/s. The original Figure 7 used 1 TB/s. These timings describe the former configuration.",
+      "- Three inputs test state sensitivity. Deterministic timings have no sampling intervals, and the single-input scale runs describe their specific workload.","",
+      "The archive retains traces, commands, exit codes, source and input digests, and failed calibration attempts."]
+    lines+=["","## Device sequence and η prediction differences","",
+      f"Across {report['complete_operator_decisions']} evaluation decisions, the independent model disagreed with execution on "
+      f"{report['complete_path_theory_mismatches']} choices in {report['cases_with_path_theory_mismatch']} conditions. "
+      f"Maximum η prediction difference, {report['max_abs_eta_independent_forecast_error']:.6g}.",
+      "The same first GPU selection can lead to different later choices. Near the decision boundary, PIM timing variations and shape prediction errors can alter one decision "
+      "and change later feedback and η. This effect is separate from roundoff in the EMA reconstruction.",
+      "See per-step-theory.csv for observed and predicted AS and AV placements and η. See operator-theory-comparison.csv for disagreement counts and final prediction differences.",
+      "","| Group | B | Seed | Policy | Device disagreements | Maximum η difference |",
       "|---|---:|---:|---|---:|---:|"]
     for c in cases:
         if c["full_operator_path_mismatch_count"]:

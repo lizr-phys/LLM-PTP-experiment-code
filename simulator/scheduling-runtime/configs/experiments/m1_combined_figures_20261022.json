@@ -21,7 +21,7 @@
       "context": 128,
       "batch": 1,
       "bandwidth_GBs": 512,
-      "origin": "V1与batch共用"
+      "origin": "Shared V1 and batch baseline"
     },
     {
       "id": "S",
@@ -30,7 +30,7 @@
       "context": 512,
       "batch": 1,
       "bandwidth_GBs": 512,
-      "origin": "V1上下文对照"
+      "origin": "V1 context control"
     },
     {
       "id": "W",
@@ -39,7 +39,7 @@
       "context": 128,
       "batch": 1,
       "bandwidth_GBs": 256,
-      "origin": "V1带宽对照"
+      "origin": "V1 bandwidth control"
     },
     {
       "id": "B2",

@@ -19,5 +19,5 @@ class ReaderTests(unittest.TestCase):
    with self.assertRaises(ValueError):SafeTensorFile(path)
  def test_pretoken_pattern(self):
   self.assertEqual(pretokenize("I'm  ready\n next"),["I","'m"," "," ready","\n"," next"])
-  self.assertEqual(pretokenize("你好 １２ café!"),["你好"," １２"," café","!"])
+  self.assertEqual(pretokenize("\u4f60\u597d \uff11\uff12 café!"),["\u4f60\u597d"," \uff11\uff12"," café","!"])
 if __name__=="__main__":unittest.main()

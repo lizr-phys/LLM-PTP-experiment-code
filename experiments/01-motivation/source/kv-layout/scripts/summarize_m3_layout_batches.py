@@ -118,15 +118,15 @@ def main():
        bank_load_multiset_equal=bool(np.array_equal(np.sort(x),np.sort(y))),
        default_active=int(np.count_nonzero(x)),reference_active=int(np.count_nonzero(y))))
  write_csv(out/"histogram-equality.csv",equal)
- chinese=[dict(batch=x["batch"],布局="PAISE（原默认）" if x["layout"]=="default" else "项目诊断参考",KV长度=x["context"],
-   数据执行状态="核验后复用" if x["execution_status"]=="reused" else "本轮实跑",来源阶段="prefill快照" if x["source_phase"]=="prefill" else "连续decode",K峰均比=x["k_peak_mean"],V峰均比=x["v_peak_mean"],
-   K活跃bank=x["k_active_banks"],V活跃bank=x["v_active_banks"],
-   PIM服务毫秒=x["pim_service_ms"],PIM内核毫秒=x["pim_kernel_ms"],
-   独立准备毫秒=x["prepare_ms"],输出归约毫秒=x["output_reduction_ms"],
-   KV合并毫秒=x["kv_merge_ms"],KV更新传输毫秒=x["kv_update_transfer_ms"],
-   全部传输毫秒=x["all_transfer_ms"],同步毫秒=x["sync_ms"],
-   **{f"全{spec.layers}层单步毫秒":x["full_layer_step_ms"]},独立FP16通过=True) for x in rows]
- write_csv(out/"M3中文整理表.csv",chinese)
+ summary_rows=[dict(batch=x["batch"],layout="PAISE (original default)" if x["layout"]=="default" else "Project diagnostic reference",kv_length=x["context"],
+   run_status="Verified and reused" if x["execution_status"]=="reused" else "Measured in this run",source_phase="Prefill snapshot" if x["source_phase"]=="prefill" else "Continuous decoding",k_peak_to_mean=x["k_peak_mean"],v_peak_to_mean=x["v_peak_mean"],
+   active_k_banks=x["k_active_banks"],active_v_banks=x["v_active_banks"],
+   pim_service_ms=x["pim_service_ms"],pim_kernel_ms=x["pim_kernel_ms"],
+   standalone_preparation_ms=x["prepare_ms"],output_reduction_ms=x["output_reduction_ms"],
+   kv_merge_ms=x["kv_merge_ms"],kv_update_transfer_ms=x["kv_update_transfer_ms"],
+   total_transfer_ms=x["all_transfer_ms"],synchronization_ms=x["sync_ms"],
+   **{f"step_{spec.layers}_layers_ms":x["full_layer_step_ms"]},independent_fp16_check_passed=True) for x in rows]
+ write_csv(out/"M3-layout-and-bank-summary.csv",summary_rows)
  means=[]
  for batch in batches:
   for layout in ["default","balanced"]:

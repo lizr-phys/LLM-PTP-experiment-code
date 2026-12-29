@@ -113,49 +113,49 @@ def main():
          "coverage":"B1/B2 x fixed context128/512; one deterministic captured input per point",
          "initialization_excluded_and_separately_recorded":True}
     dump(out/"summary.json",top)
-    lines=["# R2C2 首轮补实验结果","",
-      "日期：2026-10-24。该轮已经实际运行 gem5/PIMSimulator；不是整套 LLM-PTP 的端到端复现。",
-      "GPU 和 DLA 时间沿用现有资源模型，PIM 服务/内核时间来自真实后端事务。EMA 的预测偏差为明确受控参数。",
-      "",f"状态：{top['status']}。完成 {len(results)} 个参数点、{len(latency)} 条 AS/AV 延迟流，逐次独立 FP16 校验 {top['numerical_bitwise_checks']} 次。",
-      f"采集墙钟 {state['wall_seconds']:.1f} 秒；基线核心文件哈希保持一致：{state.get('core_unchanged')}。",
-      "","## 1. 实际测得的延迟","",
-      "均为 GPT2 第0层全12个heads，固定上下文、KV预留1024、PAISE既有布局；一轮只运行AS/AV注意力块。每组排除4次warmup，用随后8次建立独立参考，再采64次。重复同一捕获输入，不把64次重放称为64个自回归token。",
-      "PIM服务包括内核、传输/读回和实际等待；算子总耗时另含资源模型计费的输入/输出处理，排除KV更新和初始化。初始化与KV更新已执行并另存，不因未计入该列而消失。",
-      "",table(["B","当前上下文","算子","PIM服务/µs","算子总耗时/µs","GPU资源估计/µs","PIM服务CV/%"],
+    lines=["# R2C2 pilot results","",
+      "The 2026-10-24 pilot ran gem5 and PIMSimulator on attention blocks.",
+      "GPU and DLA costs use the resource model. PIM service and kernel times come from backend transactions. The experiment controls EMA prediction bias.",
+      "",f"Status {top['status']}. Completed {len(results)} settings and {len(latency)} AS/AV latency streams. The run included {top['numerical_bitwise_checks']} independent FP16 checks.",
+      f"Collection wall time, {state['wall_seconds']:.1f} seconds. Baseline file digests matched, {state.get('core_unchanged')}.",
+      "","## 1. Measured latency","",
+      "Each run covers the AS/AV block for all 12 heads in GPT-2 layer 0 at fixed context and KV capacity 1024, using the PAISE layout. After four warm-ups and eight reference observations, 64 replays use the same captured input.",
+      "PIM service time covers kernels, transfers, readback and waiting. Operator time also includes modeled input and output processing. Initialization and KV updates run separately and have their own records.",
+      "",table(["B","Context","Operator","PIM service (µs)","Operator total (µs)","GPU estimate (µs)","PIM service CV (%)"],
          [(r["batch"],r["context"],r["operator"],f'{r["pim_service_mean_us"]:.4f}',
            f'{r["operator_mean_us"]:.4f}',f'{r["gpu_resource_model_us"]:.4f}',
            f'{r["pim_service_cv_percent"]:.4f}') for r in latency]),
-      "","## 2. η 的收敛回放","",
-      "参考服务时间取采样前独立的8次测量均值。设置静态预测=该参考时间/q，q为0.8、1.0、1.2、1.5、2.0；只改预测值，不修改实际延迟或伪造等待。所有配置共用同一批实际样本。",
-      "扫描λ=0.7/0.8/0.9和窗口r=1/4/8。每完成一个匹配任务滑动更新，初始η=1；主判据为|η−q|≤0.01并连续8次更新满足。表中报稳定区间的起始更新数，确认发生在之后第7次更新。另导出相对参考值1%的判据。",
-      "固定q、无噪声时：η_n=q+(1−q)λ^n。表中以q=1.5、r=1、PIM服务流为代表，实测流的波动可使结果与理想值不同。",
-      "",table(["λ","无噪声理论更新数","8条流稳定起点范围","在预算内稳定的流数"],[
+      "","## 2. Replay of η convergence","",
+      "The reference averages eight independent measurements. Static prediction divides this mean by q for q = 0.8, 1.0, 1.2, 1.5 and 2.0. All settings use the same observed timings.",
+      "The sweep covers λ = 0.7, 0.8 and 0.9 and r = 1, 4 and 8. Starting at η=1, each completed matching task updates the window. The first of eight updates with |η−q|≤0.01 marks onset. Confirmation follows seven updates later. A separate export uses 1% relative error.",
+      "At constant q without noise, η_n=q+(1−q)λ^n. The example uses q=1.5, r=1 and PIM service time. Observed fluctuations can change the predicted counts.",
+      "",table(["λ","Predicted updates without noise","Onset range across eight streams","Streams confirmed within budget"],[
           (lam,ideal_updates(lam,1.5,.01),
-           (str(min(v))+"–"+str(max(v))) if v else "未达到",f"{len(v)}/8")
+           (str(min(v))+"–"+str(max(v))) if v else "Not reached",f"{len(v)}/8")
           for lam in (.7,.8,.9)
           for v in [[r["first_update"] for r in summaries if r["metric"]=="pim_service_ticks"
                      and r["target_ratio_controlled"]==1.5 and r["window"]==1 and r["lambda"]==lam
                      and r["first_update"] is not None]]]),
-      "","## 3. 上下文变化的诊断","",
-      "以下将已测S128流和S512流分段拼接，保持预测值取S128参考。它是离散工作点的EMA回放，不是连续生成或在线迁移。r=4、λ=0.8，阈值为新参考比值的1%，连续8次满足。",
-      "",table(["B","算子","观测量","S512/S128参考比","变化后稳定起点/次"],[
+      "","## 3. Context transition","",
+      "The replay joins measured S128 and S512 segments while keeping the S128 reference prediction. This discrete transition uses r=4 and λ=0.8 and requires eight updates within 1% of the new reference ratio.",
+      "",table(["B","Operator","Metric","S512/S128 reference ratio","Onset after transition (updates)"],[
           (r["batch"],r["operator"],r["metric"],f'{r["independent_new_ratio"]:.5f}',
-           r["first_observation"] if r["first_observation"] is not None else "未达到")
+           r["first_observation"] if r["first_observation"] is not None else "Not reached")
           for r in transitions if r["lambda"]==.8]),
-      "","## 4. 当前结论的边界","",
-      "- 能用本轮数据判断EMA在受控误差和实际PIM波动下多久稳定，并观察两个batch、两个上下文工作点的成本变化。",
-      "- 原PIM内核扫描固定KV预留空间；有效上下文变长不必按比例增加PIM内核工作量。GPU/DLA随形状变化的成本需与PIM核时间分开解释。",
-      "- 没有ATU、Active/Shadow、新布局、实际动态放置或新增完整模型生成，因此不输出LLM-PTP加速比，也不证明Fig.7下降由收敛造成。",
-      "- λ和r的硬件实现开销未模拟；回放更新在分析端执行，不能称为已量化调度器硬件成本。",
-      "- 一组确定性捕获输入无统计总体置信区间；更多层、更多种子、B4以上、Llama和4K以上仍未验证。",
-      "","## 5. 数据入口","",
-      "- latency.csv：每个工作点的延迟与波动。",
-      "- convergence.csv：全部受控误差、λ、窗口的收敛统计；空值表示预算内未稳定。",
-      "- eta-traces.csv：每次观测/更新的η、预测值与实际比值。",
-      "- context-transition.csv：分段上下文变化回放。",
-      "- summary.json：来源哈希、完成范围和汇总。",
-      "- 各参数点的samples.csv、operators.csv、result.json、stdout.log、execution.json和memory.json：原始样本、独占事件、数值校验与运行证据。"]
-    (out/"初步结果.md").write_text("\n".join(lines)+"\n")
+      "","## 4. Scope","",
+      "- The pilot measures convergence under controlled error and observed PIM variability across two batch sizes and two contexts.",
+      "- The kernel scans reserved KV capacity. Longer valid contexts can leave PIM kernel work unchanged. GPU and DLA costs depend on shape.",
+      "- This pilot covers the existing layout. It excludes ATU, Active/Shadow, placement changes and full-model generation. It cannot establish end-to-end speedup or the cause of the Figure 7 trend.",
+      "- Updates run during analysis. Hardware costs for λ and r remain unmeasured.",
+      "- The deterministic input gives no population confidence interval. Additional layers, seeds, larger batches, Llama and contexts above 4K lie outside the pilot.",
+      "","## 5. Files","",
+      "- latency.csv gives times and variability by operating point.",
+      "- convergence.csv reports counts by bias, lambda and window. Blanks indicate no confirmation within budget.",
+      "- eta-traces.csv gives η, predictions and observed ratios for each update.",
+      "- context-transition.csv contains the segmented context replay.",
+      "- summary.json records source digests, completed cases and aggregate results.",
+      "- Each case retains samples.csv, operators.csv, result.json, stdout.log, execution.json and memory.json for raw samples, exclusive events, numerical checks and execution details."]
+    (out/"preliminary-results.md").write_text("\n".join(lines)+"\n")
     print("R2C2_ANALYSIS",json.dumps({k:top[k] for k in ("status","case_count","numerical_bitwise_checks","feedback_replay_configurations","wall_seconds")}),flush=True)
     return 0 if full else 1
 if __name__=="__main__":raise SystemExit(main())

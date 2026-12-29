@@ -240,22 +240,22 @@ def main():
         (out / "effects.json").write_text(json.dumps(effects,indent=2,ensure_ascii=False)+"\n")
         write_csv(out / "tokens.csv", tokens)
         write_csv(out / "dla_operations.csv", ops)
-        lines = ["# M1 实际模拟结果", "",
-            "范围：" + state["scope"] + "；完整模型计算图，固定AS+AV卸载。",
-            "下表是模拟设备时间；宿主程序运行时间不等于推理延迟。", "",
-            "| 模型 | KV预留 | S / N | 权重类型 | GPU/ms | PAISE/ms | Ideal/ms | 运行时DLA/% | Ideal降低/% |",
+        lines = ["# M1 simulation results", "",
+            "Scope covers " + state["scope"] + " with full-model execution and fixed AS and AV offloading.",
+            "The table reports simulated device time. Host wall time measures the simulator's execution.", "",
+            "| Model | KV capacity | S / N | Weights | GPU (ms) | PAISE (ms) | Ideal (ms) | Runtime DLA (%) | Ideal reduction (%) |",
             "|---|---:|---|---|---:|---:|---:|---:|---:|"]
         for row in effects:
             lines.append("| {model} | {pim_kv_capacity} | {input_length} / {output_length} | {data_kind} | {gpu_only_ms:.6f} | {paise_ms:.6f} | {ideal_ms:.6f} | {f:.3f} | {g:.3f} |".format(
                 **row, f=row["runtime_dla_fraction"] * 100, g=row["ideal_reduction_fraction"] * 100))
-        lines += ["", "初始化和prefill单独记录在summary.csv，不包含在decode主指标中。",
-            "KV更新包含DLA和传输子项；不要把KV总业务时间再次加到独占类别上。",
-            "PAISE-Ideal差值包含实际DRAM刷新/对齐变化，见各项*_delta_ms。",
-            "lane字节、GPU HBM字节和PIM链路字节是不同口径。",
-             "historical_audit不代表新实验；不同KV预留的结果不能作为仅改变模型的受控比较。",
-            "尚未完整通过的分组：" + json.dumps(missing),
-             "summary.csv/effects.csv保留数值验收口径及原GPU绝对误差门槛结果。",
-            "candidate_ingress_*只归纳输入及KV索引/合并的开销暴露量，不是ATU模拟结果或可实现收益。"]
+        lines += ["", "The primary decoding metric excludes initialization and prefill. See summary.csv for both.",
+            "KV updates include layout adaptation and transfers. Count these costs once.",
+            "The PAISE–Ideal gap includes changes in DRAM refresh and alignment. See *_delta_ms.",
+            "Lane bytes, GPU HBM bytes and PIM link bytes measure different traffic.",
+             "historical_audit covers earlier runs. Compare model effects only at matched KV capacity.",
+            "Groups with outstanding checks include " + json.dumps(missing),
+             "summary.csv and effects.csv record numerical checks and the original GPU absolute error threshold.",
+            "candidate_ingress_* measures the cost of input processing, KV indexing and merging. Estimating ATU savings requires separate simulation."]
         (out / "README.md").write_text("\n".join(lines) + "\n")
         plot_figures(out, allrows, effects)
         state.update(status="partial" if missing else "passed", cases=len(groups),

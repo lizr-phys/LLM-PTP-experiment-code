@@ -22,7 +22,7 @@ SOURCE = OUTPUT.parents[1] / (
     "fig7-decoding-and-request.csv"
 )
 MODELS = {"gpt2_small": ("GPT-2-small", 12), "llama2_7b": ("Llama2-7B", 32)}
-SCOPES = {"decode_plus_layout": "解码 + 一次 KV 布局", "whole_request": "整请求（含预填充）"}
+SCOPES = {"decode_plus_layout": "Decoding + one KV placement", "whole_request": "Full request with prefill"}
 TICKS_PER_MS = 1_200_000_000
 INK = "#102F42"
 MUTED = "#3D5767"
@@ -83,8 +83,8 @@ def render(cells, output_dir):
         ax.text(x, y, value, fontsize=size, fontproperties=BOLD if bold else REGULAR,
                 color=color, ha=align, va="center")
 
-    label(0.055, 0.947, "相对 PAISE 的调度加速比", 22, bold=True)
-    label(0.055, 0.900, "加速比 = PAISE 时延 ÷ 改进调度时延", 10.5, color=MUTED)
+    label(0.055, 0.947, "Scheduling speedup over PAISE", 22, bold=True)
+    label(0.055, 0.900, "Speedup = PAISE latency / scheduler latency", 10.5, color=MUTED)
 
     palette = LinearSegmentedColormap.from_list("speedup", ("#F2F8FA", "#88C8D7"))
     norm = Normalize(vmin=1.00, vmax=1.20)
@@ -98,8 +98,8 @@ def render(cells, output_dir):
         shape = cells[model, "decode_plus_layout"][0]
         batch, context, steps = shape
         label(0.055, y + side * 0.66, name, 14, bold=True)
-        label(0.055, y + side * 0.48, f"批量 {batch} · 初始上下文 {context:,}", 9.5, color=MUTED)
-        label(0.055, y + side * 0.37, f"{steps} 步 · {layers} 层", 9.5, color=MUTED)
+        label(0.055, y + side * 0.48, f"Batch {batch} · Initial context {context:,}", 9.5, color=MUTED)
+        label(0.055, y + side * 0.37, f"{steps} steps · {layers} layers", 9.5, color=MUTED)
 
         for col, scope in enumerate(SCOPES):
             x = left + col * (side + gap)
@@ -112,12 +112,12 @@ def render(cells, output_dir):
             label(x + side / 2, y + side * 0.66, f"{speedup:.3f}×", 29, bold=True, align="center")
             ax.hlines(y + side * 0.45, x + side * 0.09, x + side * 0.91,
                       color=INK, linewidth=0.55, alpha=0.24)
-            for frac, method, ticks in ((0.26, "PAISE", paise_ticks), (0.74, "改进调度", elapsed_ticks)):
+            for frac, method, ticks in ((0.26, "PAISE", paise_ticks), (0.74, "Scheduler", elapsed_ticks)):
                 label(x + side * frac, y + side * 0.33, method, 9, color=MUTED, align="center")
                 label(x + side * frac, y + side * 0.23, f"{ticks / TICKS_PER_MS:,.2f} ms", 10, align="center")
             label(x + side / 2, y + side * 0.23, "→", 10, color=MUTED, align="center")
 
-    label(0.055, 0.166, "PAISE 基准为 1×", 9.5, color=MUTED)
+    label(0.055, 0.166, "PAISE = 1×", 9.5, color=MUTED)
     cax = fig.add_axes((left, 0.157, 2 * side + gap, 0.018))
     colorbar = fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=palette), cax=cax,
                             orientation="horizontal", ticks=(1.00, 1.05, 1.10, 1.15, 1.20),
@@ -127,9 +127,9 @@ def render(cells, output_dir):
     cax.tick_params(labelsize=8, length=2.3, width=0.6, pad=3, colors=MUTED)
 
     ax.hlines(0.102, 0.055, 0.942, color=RULE, linewidth=0.55)
-    label(0.055, 0.077, "对照为同工况重建 PAISE Algorithm 1。时延采用 GPU 架构模型与原生 PIM 采样。",
+    label(0.055, 0.077, "The baseline reconstructs PAISE Algorithm 1 under matched conditions using the GPU model and native PIM samples.",
           8.1, color=MUTED)
-    label(0.055, 0.048, "GPT-2 使用预训练权重自由生成，Llama2 使用种子权重与固定词元历史。",
+    label(0.055, 0.048, "GPT-2 generates tokens with pretrained weights. Llama 2 uses seeded weights and a fixed token history.",
           8.1, color=MUTED)
 
     output_dir.mkdir(parents=True, exist_ok=True)

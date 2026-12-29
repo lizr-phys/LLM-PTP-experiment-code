@@ -27,22 +27,22 @@ PALE_BLUE = "#EDF3FA"
 
 EXPECTED = ("gpu-only", "paise", "000", "100", "010", "001", "110", "101", "011", "111")
 QUALIFICATION = {
-    "LLM-PTP Full": ("纳入", "同工作负载、同 GPU 时序和 HBM2-PIM。"),
-    "PAISE": ("纳入本地重建", "独立 PAISE 入口，使用同一 GPU 配置、预填充检查点和工作负载。"),
-    "AttAcc": ("待对齐", "已运行 GPT-2 的作者模拟器。其默认 GPU 算子时序及 HBM3-PIM 与主实验不同。"),
-    "STARC": ("待移植", "现有作者工件用 Mistral-7B、HBM3-PIM。主工况需要 GPT-2 的聚类、选簇和代价数据。"),
-    "PAPI": ("待移植", "FC-PIM 与 Attn-PIM 的调度及两类 PIM 资源需接入共同模型。"),
-    "DCC": ("待移植", "编译器生成的算子、布局和后端需接入同一端到端测量入口。"),
-    "HELIX": ("待移植", "需共享同一 GPU 算子计时、DRAM-PIM 后端及合法切分。"),
-    "ORCHES": ("待设计共同任务", "作者评估测试时推理分支，须对齐被生成的有效工作量。"),
-    "PLAIN": ("待移植", "需对齐精度和端到端入口，并核对量化对任务的影响。"),
-    "CHIME": ("待移植", "需提供共同 GPU 配置下的 DIMM-PIM 与流水线模型。"),
-    "TokenStack": ("待移植", "分层 HBM 栈、缓存调度与混合精度路径需接入。"),
-    "NeuPIMs": ("待移植", "作者的计算端为 NPU，需核实同条件下的执行模型。"),
-    "PATTON": ("待移植", "使用 GDDR6 AiM 和 vLLM，已有结果覆盖注意力及运行时触发的预填充重算。"),
-    "DOPS": ("待移植", "Ascend NPU 和 GDDR6 AiM 需与共同 GPU/PIM 硬件和完整前后端对齐。"),
-    "Quest": ("待移植", "公开稀疏 GPU 内核需要 GPT-2 上的访问、时序和生成质量验证。"),
-    "SparQ": ("待移植", "公开稀疏 GPU 方案需要 GPT-2 上的完整生成和共同 GPU 路径验证。"),
+    "LLM-PTP Full": ("Included", "The workload, GPU timing and HBM2-PIM configuration match."),
+    "PAISE": ("Included as a local reconstruction", "The separate PAISE driver uses the same GPU configuration, prefill checkpoint and workload."),
+    "AttAcc": ("Alignment pending", "The authors' GPT-2 simulator uses different default GPU timings and HBM3-PIM."),
+    "STARC": ("Port pending", "The released code uses Mistral-7B and HBM3-PIM. The main workload requires GPT-2 clustering, cluster selection and cost data."),
+    "PAPI": ("Port pending", "The common model needs the FC-PIM and Attn-PIM schedulers and both PIM resource types."),
+    "DCC": ("Port pending", "The compiler-generated operators, layouts and backend need a common end-to-end measurement path."),
+    "HELIX": ("Port pending", "The comparison requires shared GPU operator timings, the same DRAM-PIM backend and valid workload partitions."),
+    "ORCHES": ("Common workload pending", "The authors evaluate test-time reasoning branches. Match the amount of useful work generated."),
+    "PLAIN": ("Port pending", "Match precision and the end-to-end measurement path. Check how quantization affects the task."),
+    "CHIME": ("Port pending", "The comparison needs a DIMM-PIM and pipeline model under the shared GPU configuration."),
+    "TokenStack": ("Port pending", "The platform needs tiered HBM stacks, cache scheduling and mixed-precision execution."),
+    "NeuPIMs": ("Port pending", "The authors use an NPU. Verify the execution model under matched conditions."),
+    "PATTON": ("Port pending", "The GDDR6 AiM and vLLM results cover attention and runtime-triggered prefill recomputation."),
+    "DOPS": ("Port pending", "Align the Ascend NPU and GDDR6 AiM setup with the common GPU/PIM hardware and the full frontend and backend."),
+    "Quest": ("Port pending", "Validate access patterns, timing and generation quality on GPT-2 with the released sparse GPU kernels."),
+    "SparQ": ("Port pending", "The released sparse GPU approach needs validation with full GPT-2 generation on the common GPU path."),
 }
 
 
@@ -147,8 +147,8 @@ def main():
         comparison = json.loads(args.attacc_check.read_text(encoding="utf-8-sig"))
         if not comparison["matches"]:
             adjusted = comparison["author_adjusted"]["decode_ms"]
-            chosen["AttAcc"] = ("待对齐", f"对齐显存带宽、FP16 峰值和 L2 容量后，作者 GPU-only 解码 "
-                                          f"{adjusted:.3f} ms，本地为 {gpu['decode_ms']:.3f} ms。")
+            chosen["AttAcc"] = ("Alignment pending", f"With matched memory bandwidth, peak FP16 throughput and L2 capacity, the authors' GPU-only decoding time was "
+                                          f"{adjusted:.3f} ms, compared with a local result of {gpu['decode_ms']:.3f} ms.")
     result["qualification"] = [
         {"work": paper["work"], "venue": paper["venue"], "platform": paper["platform"],
          "status": chosen[paper["work"]][0], "reason": chosen[paper["work"]][1],

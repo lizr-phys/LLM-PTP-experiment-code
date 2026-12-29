@@ -22,7 +22,9 @@ def verify(directory, partial):
         assert len(rows) == 10 and len({tuple(r["switches"]) for r in rows if r["switches"] is not None}) == 8
     workbook = load_workbook(stem.with_suffix(".xlsx"))
     cached = load_workbook(stem.with_suffix(".xlsx"), data_only=True)
-    assert workbook.sheetnames == ["同工况结果", "GPU-only 与配置", "相关工作纳入核对"]
+    # Stable Excel table names identify the sheets in both language editions.
+    assert len(workbook.sheetnames) == 3
+    baseline_sheet = workbook.sheetnames[1].replace("'","''")
     for sheet, table_name, ref in zip(
         workbook, ("CommonTiming", "SingleGPUOnly", "WorkQualification"),
         (f"A5:M{5+len(rows)}", "A5:C12", "A5:F21"),
@@ -34,7 +36,7 @@ def verify(directory, partial):
     for j, (phase, time_col, ratio_col) in enumerate([("decode", "E", "G"), ("total", "F", "H")], 6):
         assert isclose(cached.worksheets[1][f"B{j}"].value, gpu[phase+"_ms"], abs_tol=1e-12)
         for i, row in enumerate(rows, 6):
-            assert workbook.worksheets[0][f"{ratio_col}{i}"].value == f"='GPU-only 与配置'!$B${j}/{time_col}{i}"
+            assert workbook.worksheets[0][f"{ratio_col}{i}"].value == f"='{baseline_sheet}'!$B${j}/{time_col}{i}"
             assert isclose(cached.worksheets[0][f"{time_col}{i}"].value, row[phase+"_ms"], abs_tol=1e-12)
             assert isclose(cached.worksheets[0][f"{ratio_col}{i}"].value, row[phase+"_speedup"], abs_tol=1e-12)
             assert isclose(row[phase+"_speedup"], gpu[phase+"_ticks"]/row[phase+"_ticks"], abs_tol=1e-12)

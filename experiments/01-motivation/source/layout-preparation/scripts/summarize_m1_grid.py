@@ -6,9 +6,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 from paise.motivation import read_json as read, dump_json as dump, write_csv, sha, m1_measure
 from run_m1_batch import inside
-PARTS = (("standalone_layout_ms", "独立布局准备（输入＋索引）", "#4477AA"),
-         ("fused_output_ms", "融合输出归约与整理", "#EE6677"),
-         ("fused_masked_update_ms", "融合掩码合并", "#CCBB44"))
+PARTS = (("standalone_layout_ms", "Layout preparation (input + index)", "#4477AA"),
+         ("fused_output_ms", "Fused reduction and layout", "#EE6677"),
+         ("fused_masked_update_ms", "Fused masked merge", "#CCBB44"))
 
 def check(ok, message):
     if not ok: raise ValueError(message)
@@ -34,14 +34,14 @@ def export_steps(out, rows):
                 pim_reference_bitwise_matched=True, source_run=row["source_run"]))
     check(len(step_rows)==96 and len({(x["condition"],x["batch"],x["mode"],x["step"]) for x in step_rows})==96, "Expected 96 unique step rows")
     write_csv(out/"steps.csv", step_rows)
-    fields={"condition":"条件代号","condition_label":"条件","initial_context":"初始上下文token","bandwidth_GBs":"GPU有效带宽GB每秒",
-        "gpu_pim_bandwidth_GBs":"GPU到PIM带宽GB每秒","batch":"batch","mode":"模式","step":"输出步从0计数","context_length":"本步有效上下文token",
-        "total_ms":"整批本步_ms","amortized_output_token_ms":"本步摊销每输出token_ms","throughput_tokens_s":"本步吞吐token每秒",
-        "standalone_layout_ms":"蓝色独立布局_ms","fused_output_ms":"红色融合归约_ms","fused_masked_update_ms":"黄色融合合并_ms",
-        "standalone_layout_percent":"蓝色占本步百分比","fused_output_percent":"红色占本步百分比","fused_masked_update_percent":"黄色占本步百分比",
-        "broad_gpu_adaptation_percent":"广义适配占本步百分比","reused":"复用既有参数组","gpu_tokens_equal":"GPU与PIM生成token相同",
-        "original_gpu_comparison_passed":"原GPU比较门槛通过","pim_reference_bitwise_matched":"PAISE与独立FP16逐位一致","source_run":"原始运行"}
-    write_csv(out/"M1-逐步.csv", [{fields[k]:v for k,v in x.items()} for x in step_rows])
+    fields={"condition":"condition_id","condition_label":"condition","initial_context":"initial_context_tokens","bandwidth_GBs":"gpu_bandwidth_GBs",
+        "gpu_pim_bandwidth_GBs":"gpu_pim_bandwidth_GBs","batch":"batch","mode":"mode","step":"step_index_0_based","context_length":"effective_context_tokens",
+        "total_ms":"batch_step_ms","amortized_output_token_ms":"step_ms_per_output_token","throughput_tokens_s":"step_throughput_tokens_per_s",
+        "standalone_layout_ms":"layout_preparation_ms","fused_output_ms":"fused_reduction_layout_ms","fused_masked_update_ms":"fused_masked_merge_ms",
+        "standalone_layout_percent":"step_layout_preparation_percent","fused_output_percent":"step_fused_reduction_layout_percent","fused_masked_update_percent":"step_fused_masked_merge_percent",
+        "broad_gpu_adaptation_percent":"step_total_layout_adaptation_percent","reused":"reused_configuration","gpu_tokens_equal":"gpu_tokens_equal",
+        "original_gpu_comparison_passed":"original_gpu_comparison_passed","pim_reference_bitwise_matched":"pim_reference_bitwise_matched","source_run":"source_run"}
+    write_csv(out/"M1-step-breakdown.csv", [{fields[k]:v for k,v in x.items()} for x in step_rows])
     return step_rows
 
 def main():
@@ -99,19 +99,19 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     export_steps(out, rows)
     write_csv(out / "summary.csv", rows)
-    cn = [{"条件": r["condition_label"], "初始上下文token": r["input_length"],
-           "GPU有效带宽GB每秒": r["bandwidth_GBs"], "GPU到PIM带宽GB每秒": r["gpu_pim_bandwidth_GBs"],
-           "batch": r["batch"], "模式": "GPU-only" if r["mode"] == "gpu_only" else "固定AS+AV",
-           "整批4步decode_ms": r["decode_ms"], "平均每步_ms": r["mean_step_ms"],
-           "摊销每输出token_ms": r["amortized_output_token_ms"], "吞吐token每秒": r["throughput_tokens_s"],
-           "蓝色独立布局_ms": r["standalone_layout_ms"],
-           "红色融合归约_ms": r["fused_output_ms"], "黄色融合合并_ms": r["fused_masked_update_ms"],
-           "蓝色占整批百分比": 100*r["standalone_layout_ms"]/r["decode_ms"],
-           "红色占整批百分比": 100*r["fused_output_ms"]/r["decode_ms"],
-           "黄色占整批百分比": 100*r["fused_masked_update_ms"]/r["decode_ms"],
-           "广义适配_ms": r["broad_gpu_adaptation_ms"], "广义适配占比百分数": 100*r["broad_gpu_adaptation_fraction"],
-           "复用既有参数组": r["reused"], "GPU与PIM生成token相同": r["gpu_tokens_equal"], "原GPU比较门槛通过": r["original_gpu_comparison_passed"], "PAISE与独立FP16逐位一致": True, "数值说明": r["qualification"], "原始运行": r["source_run"]} for r in rows]
-    write_csv(out / "M1-三条件四batch.csv", cn)
+    display_rows = [{"condition": r["condition_label"], "initial_context_tokens": r["input_length"],
+           "gpu_bandwidth_GBs": r["bandwidth_GBs"], "gpu_pim_bandwidth_GBs": r["gpu_pim_bandwidth_GBs"],
+           "batch": r["batch"], "mode": "GPU-only" if r["mode"] == "gpu_only" else "Fixed AS+AV",
+           "batch_decode_4_steps_ms": r["decode_ms"], "mean_step_ms": r["mean_step_ms"],
+           "amortized_ms_per_output_token": r["amortized_output_token_ms"], "throughput_tokens_per_s": r["throughput_tokens_s"],
+           "layout_preparation_ms": r["standalone_layout_ms"],
+           "fused_reduction_layout_ms": r["fused_output_ms"], "fused_masked_merge_ms": r["fused_masked_update_ms"],
+           "layout_preparation_percent": 100*r["standalone_layout_ms"]/r["decode_ms"],
+           "fused_reduction_layout_percent": 100*r["fused_output_ms"]/r["decode_ms"],
+           "fused_masked_merge_percent": 100*r["fused_masked_update_ms"]/r["decode_ms"],
+           "total_layout_adaptation_ms": r["broad_gpu_adaptation_ms"], "total_layout_adaptation_percent": 100*r["broad_gpu_adaptation_fraction"],
+           "reused_configuration": r["reused"], "gpu_tokens_equal": r["gpu_tokens_equal"], "original_gpu_comparison_passed": r["original_gpu_comparison_passed"], "pim_reference_bitwise_matched": True, "numerical_notes": r["qualification"], "source_run": r["source_run"]} for r in rows]
+    write_csv(out / "M1-conditions-and-batches.csv", display_rows)
     contract = dict(conclusion="Quantify the three adaptation components across the complete three-condition, four-batch grid.",
         evidence="12 validated parameter pairs, both execution modes; six old and six newly simulated pairs",
         archetype="quantitative grid", backend="Python/matplotlib", formats=["png","pdf","svg"],
@@ -133,8 +133,8 @@ def main():
     from matplotlib.patches import Patch
     import numpy as np
     fonts = {f.name for f in font_manager.fontManager.ttflist}
-    font = next((f for f in ("Noto Sans CJK SC","Noto Sans CJK JP","WenQuanYi Zen Hei") if f in fonts), None)
-    check(font is not None, "Use the existing CJK font; no installation is performed")
+    font = next((f for f in ("DejaVu Sans", "Liberation Sans", "Arial") if f in fonts), None)
+    check(font is not None, "A sans-serif font is required")
     plt.rcParams.update({"font.family":"sans-serif", "font.sans-serif":[font,"DejaVu Sans"],
         "font.size":10,"axes.unicode_minus":False,"svg.fonttype":"none","pdf.fonttype":42})
     paise = {(r["condition"],r["batch"]):r for r in rows if r["mode"] == "paise"}
@@ -161,19 +161,19 @@ def main():
     ax.set_xticks(range(3),[c["plot_label"] for c in cfg["conditions"]])
     ax.set_yticks(range(4),[str(b) for b in cfg["batches"]])
     ax.set(xlim=(-.6,2.6),ylim=(-.6,3.6),zlim=(0,zmax))
-    ax.set_xlabel("GPT-2三组条件（上下文 / GPU有效带宽）",labelpad=22)
+    ax.set_xlabel("GPT-2 (context / GPU bandwidth)",labelpad=22)
     ax.set_ylabel("batch",labelpad=10)
     ax.set_zlabel("")
-    fig.text(ax.get_position().x1+.035,.61,"占本组PAISE整批decode（%）",rotation=90,ha="center",va="center",fontsize=10)
+    fig.text(ax.get_position().x1+.035,.61,"Share of PAISE decoding time (%)",rotation=90,ha="center",va="center",fontsize=10)
     ax.set_box_aspect((2.6,3.2,2.15));ax.view_init(elev=26,azim=-54)
     for axis in (ax.xaxis,ax.yaxis,ax.zaxis):
         axis.pane.set_facecolor((1,1,1,1));axis._axinfo["grid"]["color"]="#dddddd"
     handles=[Patch(facecolor=c,edgecolor="#444444",label=label) for _,label,c in PARTS]
     fig.legend(handles=handles,loc="lower center",bbox_to_anchor=(.5,.105),ncol=3,frameon=False,fontsize=10)
-    fig.suptitle("M1：三组条件 × 四个batch的三色堆叠长方体",fontsize=15,y=.98)
-    fig.text(.5,.058,"完整GPT-2 / 输出4 / seed7 / KV预留1024 / 固定AS+AV；GPU↔PIM带宽始终512 GB/s。",ha="center",fontsize=10)
-    fig.text(.5,.025,"蓝色仅为独立布局准备；红黄含融合算术。柱高为三类kernel占比之和，不代表全部可消除的纯重排。",ha="center",fontsize=9)
-    fig.text(.5,-.008,"† GPU与PIM生成轨迹有分叉；PIM仍与独立FP16重放逐位一致，原GPU一致性失败单独保留。",ha="center",fontsize=9)
+    fig.suptitle("M1 layout costs by workload and batch size",fontsize=15,y=.98)
+    fig.text(.5,.058,"GPT-2, 4 output steps, seed 7, KV capacity 1024, fixed AS and AV, 512 GB/s GPU–PIM link.",ha="center",fontsize=10)
+    fig.text(.5,.025,"Blue denotes layout preparation. Red and yellow include fused arithmetic. The stack measures the combined kernel share.",ha="center",fontsize=9)
+    fig.text(.5,-.008,"† GPU and PIM outputs diverged. PIM matched the independent FP16 replay bit for bit. The GPU check is recorded separately.",ha="center",fontsize=9)
     save(fig,"m1-grid-stacked-3d")
     fig,axes=plt.subplots(1,3,figsize=(11.8,4.5),sharey=True)
     fig.subplots_adjust(left=.07,right=.985,bottom=.29,top=.80,wspace=.16)
@@ -186,11 +186,11 @@ def main():
         ax.set_xticks(x,[str(b) for b in cfg["batches"]]);ax.set_xlabel("batch")
         ax.set_ylim(0,zmax);ax.set_title(c["label"],fontsize=11)
         ax.spines[["top","right"]].set_visible(False);ax.set_axisbelow(True);ax.grid(axis="y",color="#eeeeee")
-    axes[0].set_ylabel("占本组PAISE整批decode（%）")
-    fig.suptitle("三维柱状图的二维读数对照（相同数据、颜色与分母）",fontsize=13,y=.96)
+    axes[0].set_ylabel("Share of PAISE decoding time (%)")
+    fig.suptitle("Layout cost shares for the same workloads",fontsize=13,y=.96)
     fig.legend(handles=handles,loc="lower center",bbox_to_anchor=(.5,.10),ncol=3,frameon=False,fontsize=9)
-    fig.text(.5,.025,"蓝色仅独立布局准备；红黄含融合工作。单次确定性仿真与资源模型，无实体GPU测量或误差区间。",ha="center",fontsize=9)
-    fig.text(.5,-.03,"† 轨迹分叉：原GPU token一致性门槛失败；PIM独立FP16逐位校验通过。",ha="center",fontsize=9)
+    fig.text(.5,.025,"Blue shows preparation. Red and yellow include fused work. Values come from a single deterministic simulation.",ha="center",fontsize=9)
+    fig.text(.5,-.03,"† GPU token agreement failed. PIM matched the independent FP16 reference exactly.",ha="center",fontsize=9)
     save(fig,"m1-grid-stacked-2d")
     for name,digest in plan["preserved_figures_sha256"].items():
         check(sha(inside(name)) == digest,"Historical figure changed")
@@ -200,14 +200,14 @@ def main():
         preserved_figures_sha256=plan["preserved_figures_sha256"],figure_contract=contract,font=font,
         generated_utc=datetime.datetime.now(datetime.UTC).isoformat(),script_sha256=sha(Path(__file__)),
         source_commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()))
-    md=["# 三条件 × 四batch：三色堆叠柱状图","","S为初始上下文；四步有效长度S到S+3；GPU-PIM固定512GB/s。所有时间单位ms，分母为本组PAISE整批4步decode。","",
-        "| 条件 | B | GPU-only/ms | PAISE/ms | 蓝/ms | 红/ms | 黄/ms | 广义适配/% | 蓝/% |",
+    md=["# Three conditions and four batch sizes","","The four steps cover contexts S through S+3 at 512 GB/s. Times are in ms. Shares use the total PAISE time across all four batch steps.","",
+        "| Condition | B | GPU-only (ms) | PAISE (ms) | Blue (ms) | Red (ms) | Yellow (ms) | Adaptation (%) | Blue (%) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for c in cfg["conditions"]:
         for b in cfg["batches"]:
             r=paise[c["id"],b];g=next(x for x in rows if x["condition"]==c["id"] and x["batch"]==b and x["mode"]=="gpu_only")
             md.append(f'| {c["label"]} | {str(b)+("" if r["gpu_tokens_equal"] else "†")} | {g["decode_ms"]:.6f} | {r["decode_ms"]:.6f} | {r["standalone_layout_ms"]:.5f} | {r["fused_output_ms"]:.5f} | {r["fused_masked_update_ms"]:.5f} | {100*r["broad_gpu_adaptation_fraction"]:.2f} | {100*r["standalone_layout_fraction"]:.2f} |')
-    md+=["","12组参数×2种模式，复用6组、补跑6组；未运行M2/M3/Ideal。†为GPU/PIM轨迹分叉，原比较失败保留；PIM独立FP16逐位校验通过。蓝色不是全部DLA，红黄含有用融合算术；PAISE减GPU-only不是DLA。"]
+    md+=["","The two modes cover 12 settings, with six reused and six new pairs. M2, M3 and Ideal were outside the sweep. † marks GPU token divergence. PIM passed the independent FP16 check. Blue covers layout preparation, and the fused kernels include useful arithmetic. The PAISE–GPU gap also reflects other costs."]
     (out/"README.md").write_text("\n".join(md)+"\n",encoding="utf-8")
     print("M1_GRID_ANALYSIS",out,"PAIRS",12,"MODE_ROWS",len(rows))
 if __name__=="__main__":main()
