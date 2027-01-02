@@ -13,7 +13,7 @@ def getbytes(p):
     return gzip.decompress(p.with_suffix(p.suffix+'.gz').read_bytes())
 def old(n):
     if not offline:return E if n==0 else Q
-    return Z.parent/('08-trace-weighted-ABC' if n==0 else '07-joint-ABC-ablation')
+    return Z.parent/('08-idle-control' if n==0 else '07-joint-ABC-ablation')
 def check_sources():
     if offline:
         arch=js(K/'archive.json')

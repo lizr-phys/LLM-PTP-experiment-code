@@ -1,19 +1,21 @@
-# LLM-PTP
+# LLM-PTP: Coordinating Operator Placement and Data Layout Management for GPU–PIM LLM Decoding
 
-LLM-PTP coordinates GPU and processing-in-memory execution during LLM inference. This repository contains the experiment drivers, timing models, scheduling policies and analysis scripts for address translation, feedback-based placement and online KV remapping.
+LLM-PTP is a heterogeneous GPU–PIM architecture for LLM decoding. It separates initial key placement from the choice of where to compute attention scores on each call. When both devices hold the keys, the scheduler excludes shared key updates from its latency feedback and retains the cost of returning scores over the interconnect. Both execution paths include key updates in total decoding time.
 
-[Experiment data](https://github.com/lizr-phys/LLM-PTP-experiment-code/releases/tag/v1.0.0) · [File checksums](SHA256SUMS) · [Figure scripts](figures) · [Simulator integration](simulator)
+This repository provides the experimental code, simulator integration, evaluation data and figure generation scripts accompanying the paper.
+
+[Paper results](#paper-results) · [Experiment data](https://github.com/lizr-phys/LLM-PTP-experiment-code/releases/tag/v1.0.0) · [Checksums](SHA256SUMS) · [Native simulation](#native-simulation)
 
 ## Reproduce the figures
 
-Run these commands at the repository root with Python 3.11 or later. The data installer and verifier use only the standard library. The default download is about 23 MB and includes the tables, traces and figure inputs.
+Run the commands from the repository root in a clean checkout. Python 3.11 or later is sufficient to install and verify the data. The installer checks the 22.5 MB core archive against its SHA-256 digest and extracts the records used by the paper. An existing data directory with a different manifest is left untouched.
 
 ```bash
 python fetch_data.py
 python verify_data.py --core
 ```
 
-Install the plotting dependencies in an isolated environment. The reference plots used Python 3.13.7, NumPy 2.3.5, Matplotlib 3.10.8, Node.js 24 and pdf-lib 1.17.1.
+For plotting, use an isolated Python environment and Node.js. The reference environment used Python 3.13.7, NumPy 2.3.5, Matplotlib 3.10.8, Node.js 24 and pdf-lib 1.17.1.
 
 ```bash
 python -m pip install -r figures/requirements.txt
@@ -22,48 +24,65 @@ python figures/draw.py
 node figures/layout.cjs
 ```
 
-The Python script draws Figures 2, 8, 9 and 11 in `build/plots/`. The Node.js script places the subfigure captions below the plots and writes six PDFs to `build/figures/`. It uses the original vector graphics for Figures 6 and 12. Keep the original PDFs and plotting dimensions when running this step.
+[draw.py](figures/draw.py) plots Figures 2, 3, 7, 10 and 12 from the data in `data/experiments/`. [layout.cjs](figures/layout.cjs) places the panel captions and assembles seven PDFs under `build/figures/`. Figures 8 and 13 use the original vector artwork. Figures 9 and 11 are available directly in `data/iccd/`. Figures 1 and 4–6 are architecture and control diagrams.
 
-## Full data and verification
+## Paper results
 
-Use the following commands to add the numerical arrays and verify all files. Allow approximately 2.3 GB for downloads and 2.8 GB for extracted files. The installer checks the SHA-256 of each archive before extracting it and leaves existing, matching files in place.
+The numbers below follow the paper. The directory numbers identify the underlying experiment records. Look for the named files under `data/experiments/` unless a different path is given.
+
+| Paper | Experiment | Data or output |
+| --- | --- | --- |
+| Fig. 2(a) | [GPU layout preparation](experiments/01-motivation/source/layout-preparation) | `01-motivation/plot/layout-preparation-shares.csv` |
+| Fig. 2(b,c) | [Key writes](experiments/10-k-write-distribution) and [key distribution](experiments/11-k-layout-growth) | `bank_counts.npz` for GPT-2-small and `L1536-curve.csv` for Llama2-7B |
+| Fig. 3 | [Key remapping with 12 competing transfers](experiments/09-ABC-contention-sweep) | `C-feedback.csv`, `arms.csv` and the two per-call feedback traces |
+| Fig. 7, Table IV | [HBM2-PIM system comparison](experiments/03-mechanism-ablation/source/hbm2-placement) | `HBM2-four-way-timing.json` separates prefill, initialization and decoding |
+| Figs. 8–9 | Sequence length and output length | `iccd/latency_breakdown.pdf` and `iccd/figure_6.pdf` |
+| Table V | [Request latency projections](experiments/05-journal-validation/src/horizontal.py) | `horizontal-replay.csv` and `horizontal-counts.csv` cover 20 shapes and five decoding lengths |
+| Fig. 10(a,c), Table VI | [ATU timing](simulator/pinned-hbm2/scripts/run_fig8_ingress_counterparts.py) and [mechanism ablation](experiments/03-mechanism-ablation/source/factorial) | `boundary-sensitivity.json`, `c-direct-service-metrics.json` and `ABC-8-arms.csv` |
+| Fig. 10(b), Table VII | [Return-link contention](experiments/09-ABC-contention-sweep/src/summarize.py) | `B-comparison.csv` and `five-scenes.csv` include the [idle](experiments/08-idle-control/src/idle.py) and [16-stream](experiments/07-joint-ABC-ablation/src/trial.py) controls |
+| Fig. 11 | PIM memory management | `iccd/figure_7.pdf` |
+| Fig. 12, Table VIII | [Feedback convergence](experiments/02-scheduler-convergence) and [prediction error](experiments/05-journal-validation/src/natural.py) | `convergence-504-AS-AV-endpoints.csv` and `iteration-load-summary.csv` |
+| Fig. 13 | Per-token latency | `iccd/figure_8.pdf` |
+| Table X | [Per-call scheduling](experiments/05-journal-validation/src/feedback.py) | `B-paired.csv`, rows with `arm=B3` and `steps=16` |
+| Sections V-D, V-F | [SRAM estimates](experiments/05-journal-validation/src/area.py) and [serialized migration](experiments/05-journal-validation/src/gate_native.py) | `A-cacti.csv` and `C-native-contrasts.csv` |
+
+Figures 8, 9, 11 and 13 carry forward results from the conference paper. The archive retains their PDF and SVG artwork. The original pointwise measurements and the source energy logs for Table IX were unavailable. Table IX covers address adaptation only.
+
+### Figure 3
+
+To redraw just this figure after installing the core data and Python packages, run
+
+```bash
+python figures/draw.py --only contention
+```
+
+The output is `build/plots/key-remapping-contention.pdf`. The input is the 12-stream row in `data/experiments/09-ABC-contention-sweep/analysis/C-feedback.csv`. At step 25, layer 11, the fixed mapping selects the GPU and the remapped layout selects PIM. Panel (b) reports remapped time minus fixed time. Link waiting increases by 82.90 µs and other costs fall by 53.43 µs, increasing decoding time by 29.47 µs.
+
+### Comparing scheduling policies
+
+- **Algorithm 1** corrects a sequence-wide offloading estimate with layer-wise feedback. In Tables VI–VII, A denotes SRAM-assisted address translation, B denotes Algorithm 1 and C denotes Active/Shadow remapping. Table VII uses GPT-2-small with batch size 4, 896 initial keys and 32 steps. Competing transfers start 2 ms into decoding.
+- **Algorithm 2** chooses a device for each attention-score call once the keys are resident. Table X uses GPT-2-small with batch size 8, 768 initial keys and 16 steps. Transfers start at the first step. At 16 streams, per-call scheduling takes 10.7852 ms. The 11.695% reduction uses frozen placement (12.2135 ms) as its reference. Algorithm 1 takes 12.2133 ms in the separate comparison in Section V-H.
+
+These controlled runs use fixed token histories and synthetic return traffic. Compare policies within each workload. Table V projects request time from operator timings. Table IV reports full simulated requests.
+
+## Data verification
+
+The core selection includes 1,535 files and all figure inputs. The verifier checks file digests, the 189 input mappings, 504 convergence endpoints and the timing ledgers. It also checks the first differing device decision in Figure 3 against both feedback traces and recomputes the latency differences.
+
+To include the numerical arrays and checkpoints for the paper, allow about 2.1 GB for downloads and 2.4 GB for the extracted files.
 
 ```bash
 python fetch_data.py --all
 python verify_data.py
 ```
 
-For offline installation, save the ZIP assets from the release in one folder and run `python fetch_data.py --all --from-dir /path/to/downloads`. Alternatively, extract each archive at the repository root so that all files share a single `data/` directory. To check downloaded archives directly, run `python verify_data.py --archive /path/to/LLM-PTP-data-core.zip`. Add `--core` to check only the core package.
-
-The verifier checks the file manifest and 189 historical input mappings. It then checks 504 AS/AV convergence endpoints, four HBM2 timing ledgers, 14 paired scheduling comparisons, 3,968 K-write steps and 3,076 channel distributions. The full manifest covers 3,111 files. The core includes 3,049 of them. See `data/README.md` for the input files associated with each figure and table.
-
-The data include original run records, derived summaries, failed runs and diagnostic controls. The retained records for Figures 6, 7, 10 and 12 are the original PDF and SVG artwork. The corresponding pointwise measurements and the source energy logs for Table VIII were unavailable.
-
-## Experiment guide
-
-The study numbers below match `data/experiments/`. Studies 01–04 keep their drivers under `source/`. Studies 05–11 keep them under `src/`.
-
-| Study | Entry points and purpose |
-|---|---|
-| [01 · Motivation](experiments/01-motivation) | `run_m1_grid.py` varies context length, bandwidth and batch size. The M3 scripts compare KV layouts using matched inputs. |
-| [02 · Convergence](experiments/02-scheduler-convergence) | `run_r2c2_stability_control_pipeline.py` collects fixed-PIM observations. `analyze_r2c2_stability_control.py` computes the EMA confirmation counts. `run_r2c2_closedloop_recover.py` compares fixed and online placement. |
-| [03 · Mechanism ablation](experiments/03-mechanism-ablation) | `factorial/run_matrix.py` selects the three mechanism switches. `hbm2-placement/run-fast-arm.sh` runs the four-way comparison on a common HBM2-PIM configuration. |
-| [04 · Scheduling](experiments/04-scheduling-extension) | `native-profile.py` samples costs, `choose-dual-prefix.py` plans placement and `guarded_dispatch.py` checks length and capacity before admitting a frozen prefix. |
-| [05 · Journal validation](experiments/05-journal-validation) | `native.py` and `gate_native.py` run native controls. `feedback.py` audits scoring and replay. `area.py` estimates tiled SRAM costs with CACTI. |
-| [06 · Feedback controls](experiments/06-original-B-ablation) | `selection.py` sets thresholds from prior observations. `trial.py` records decisions. `verify.py` checks paired events. |
-| [07 · Joint ablation](experiments/07-joint-ABC-ablation) | `trial.py` evaluates all eight combinations of address translation, feedback and remapping under a shared calibration. |
-| [08 · Trace weighting](experiments/08-trace-weighted-ABC) | `receive.py` checks trace inputs. `traffic.py`, `tape.py` and `sim.py` model arrivals, background load and decoder service. |
-| [09 · Link contention](experiments/09-ABC-contention-sweep) | `design.py` sets the contention levels. `native.py` runs each control. `summarize.py` reports decoding, request and joint completion times. |
-| [10 · K writes](experiments/10-k-write-distribution) | `jobs.txt` specifies model, batch, capacity, positions and seed. `probe.py` records channel and bank activity for each append. |
-| [11 · K layout growth](experiments/11-k-layout-growth) | `measure.py` records valid K words. `verify.py` calculates the population coefficient of variation across channels and banks. |
-
-For runs configured at 1.2 trillion ticks per second, divide ticks by 1.2 billion for milliseconds. Keep the timing boundaries for decoding, full requests and individual operators separate. Studies 05 and 09 use different baselines and workloads. Use the paired rows within each study for performance comparisons.
+For offline use, put the archives listed in [SHA256SUMS](SHA256SUMS) in one directory and add `--from-dir /path/to/archives` to the installer command. The core selection requires only `LLM-PTP-data-core.zip`. The installer preserves the contents of each selected file and writes its path and digest to `data/manifest.csv`. The release guide uses earlier figure and table numbers. Use the [paper results](#paper-results) above to locate each result.
 
 ## Native simulation
 
-Full native runs require an existing PAISE checkout, the corresponding simulator sources, model files, checkpoints and calibration inputs. The archived drivers retain the paths used in the original Ubuntu environment. See [upstream revisions](simulator/upstream/sources.json) and the study configuration files before changing any paths.
+The layout preparation and convergence studies use gem5 with PIMSimulator. The controlled decoding studies run PIMSimulator natively with modeled GPU timing. For runs with 1.2 × 10¹² ticks per second, divide ticks by 1.2 billion for milliseconds. One PIM cycle spans 1,000 ticks.
 
-The integration code keeps separate runtime snapshots for the factorial comparison, native kernel measurements and scheduling. To build the bridge, set `PIM_ROOT` to the matching PIMSimulator source directory containing `src/PIMKernel.cpp`. Run the following in a Bash shell with CMake and a C++ compiler.
+The [bridge](simulator/CMakeLists.txt) requires Linux, CMake, a C++ compiler and the PIMSimulator tree used by the PAISE integration. Set `PIM_ROOT` to the directory containing `src/tests/PIMKernel.cpp`. Its `PIMKernel` must expose `setWeightRow`, `setChannelInputStride` and `setOutputTileInputStride`. The [upstream revisions](simulator/upstream/sources.json) identify the base sources. The unmodified upstream PIMSimulator revision lacks these extensions.
 
 ```bash
 cmake -S simulator -B build-hbm2 -DPIM_ROOT="$PIM_ROOT" -DLLMPTP_RUNTIME=factorial-hbm2-runtime
@@ -71,14 +90,10 @@ cmake --build build-hbm2 --target paise_study --parallel 4
 python -c 'import ctypes; ctypes.CDLL("./build-hbm2/libpaise_study.so")'
 ```
 
-For studies 05–09, run `src/reproduce.sh verify` in the corresponding native experiment directory to check existing results. The `fresh` option creates a new run. Studies 08 and 09 also check the original checkout state and timing dependencies. For 10 and 11, `src/replay.sh` starts new measurements. Use absolute paths for these drivers. Inspect the workload, seed, context, output length, hardware settings and available disk space before a native run.
+A native rerun also requires the original PAISE environment, model files, checkpoints and calibration inputs. The drivers retain the original paths and timing assumptions. The files in [fc-extension](experiments/03-mechanism-ablation/source/fc-extension) extend the PAISE runtime and depend on its other modules. The [placement helpers](experiments/05-journal-validation/placement) supply the profiling and replay routines used in Table V.
 
-Run the scheduling unit tests separately from the simulator.
+The figure workflow and the following scheduling tests run independently of the simulator.
 
 ```bash
 python -B -m unittest discover -s experiments/02-scheduler-convergence/source/tests -v
 ```
-
-## Trace attribution
-
-Study 08 uses two unchanged [Microsoft Azure LLM inference traces](https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2023.md), distributed under [CC BY 4.0](https://github.com/Azure/AzurePublicDataset/blob/master/LICENSE). The traces contain timestamps and token counts. Please cite Pratyush Patel, Esha Choukse, Chaojie Zhang, Aashaka Shah, Íñigo Goiri, Saeed Maleki and Ricardo Bianchini, *Splitwise: Efficient Generative LLM Inference Using Phase Splitting*, ISCA 2024, when using these traces.

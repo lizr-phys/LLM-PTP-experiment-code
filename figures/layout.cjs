@@ -9,19 +9,20 @@ const { PDFDocument, PDFName, PDFRef } = require("pdf-lib");
 const root = path.resolve(__dirname, "..");
 const files = {
   2: "journal/motivation-layout-and-kv.pdf",
-  6: "latency_breakdown.pdf",
-  8: "journal/hbm2-system-comparison.pdf",
-  9: "journal/three-mechanism-ablation.pdf",
-  11: "journal/scheduler-coefficient-convergence.pdf",
-  12: "figure_8.pdf",
+  3: "journal/key-remapping-contention.pdf",
+  7: "journal/hbm2-system-comparison.pdf",
+  8: "latency_breakdown.pdf",
+  10: "journal/three-mechanism-ablation.pdf",
+  12: "journal/scheduler-coefficient-convergence.pdf",
+  13: "figure_8.pdf",
 };
 
 // The offsets in points are specific to these versions of the panels.
 const geometry = {
   2: { plots: [8, 7.2, 6.9], titles: [-61, -53.35, -55.65], legend: 2.5 },
-  8: { plots: [12.25, 8], titles: [-68.6, -71.75] },
-  9: { plots: [15.5, 15.5, 0.1, 0.1], titles: [-61.2, -61.2, -78.8, -78.8, -86], legend: 11 },
-  11: { plots: [10.25, 4.5, 7.5], titles: [-67.5, -66.25, -66.25] },
+  7: { plots: [12.25, 8], titles: [-68.6, -71.75] },
+  10: { plots: [15.5, 15.5, 0.1, 0.1], titles: [-61.2, -61.2, -78.8, -78.8, -86], legend: 11 },
+  12: { plots: [10.25, 4.5, 7.5], titles: [-67.5, -66.25, -66.25] },
 };
 
 function translate(stream, changes) {
@@ -69,7 +70,7 @@ function journal(n, stream) {
   for (const [i, label] of labels.entries()) {
     const end = label.index + label[0].length;
     const panel = panels.filter(p => p.index < label.index).length - 1;
-    const beforeLegend = (n === 2 && i === 0) || (n === 9 && i === 4);
+    const beforeLegend = (n === 2 && i === 0) || (n === 10 && i === 4);
     changes.push([label.index, rule.titles[i]], [end, beforeLegend ? rule.legend : rule.plots[panel]]);
   }
   return translate(stream, changes);
@@ -77,8 +78,8 @@ function journal(n, stream) {
 
 function conference(n, stream) {
   // The two earlier charts use outlined type with a top-down coordinate system.
-  const timing = n === 6;
-  assert(timing || n === 12);
+  const timing = n === 8;
+  assert(timing || n === 13);
   const starts = (timing
     ? ["51.43 49.781 342.449 245.527 re f", "1 1 1 rg /a0 gs\n0 0 0 RG 1 w\n0 J\n0 j\n[] 0.0 d\n4 M 15"]
     : ["97.309 74.801 391.254 251.52 re f", "97.309 409.238 391.254 251.523 re f"]
@@ -104,9 +105,18 @@ function conference(n, stream) {
 
 async function layout(n) {
   const name = files[n];
-  const input = geometry[n] ? path.join(root, "build", "plots") : path.join(root, "data", "iccd");
+  const output = path.join(root, "build", "figures", name);
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  const plots = path.join(root, "build", "plots");
+  if (n === 3) {
+    // The two captions are already below their panels in the Python output.
+    fs.copyFileSync(path.join(plots, path.basename(name)), output);
+    console.log(name);
+    return;
+  }
+  const input = geometry[n] ? plots : path.join(root, "data", "iccd");
   const bytes = fs.readFileSync(path.join(input, path.basename(name)));
-  const originals = { 6: "cf01a7799d4182139d66", 12: "eba4af94c500dc84a2bc" };
+  const originals = { 8: "cf01a7799d4182139d66", 13: "eba4af94c500dc84a2bc" };
   if (originals[n]) {
     const hash = createHash("sha256").update(bytes).digest("hex");
     assert(hash.startsWith(originals[n]), "Unexpected ICCD input " + name);
@@ -118,8 +128,6 @@ async function layout(n) {
   const stream = zlib.inflateSync(doc.context.lookup(ref).contents).toString("latin1");
   const moved = (geometry[n] ? journal : conference)(n, stream);
   doc.context.assign(ref, doc.context.flateStream(Buffer.from(moved, "latin1")));
-  const output = path.join(root, "build", "figures", name);
-  fs.mkdirSync(path.dirname(output), { recursive: true });
   const pdf = await doc.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false });
   fs.writeFileSync(output, pdf);
   console.log(name);

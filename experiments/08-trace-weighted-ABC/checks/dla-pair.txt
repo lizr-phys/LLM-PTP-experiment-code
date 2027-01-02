@@ -1,8 +1,0 @@
-2026-12-15. Supplemental post hoc validation after inspecting the pooled trace shares.
-Complete the shared-ATU-prior native cross-check at batch 2, 896, K=1024, through 32 steps
-for DLA with B off/on. Use the exact same frozen inputs, GPU history, weights, model and
-ATU initial placement as pair.py. Reserve both tables even with DLA. No exports or migration.
-Evaluate native prefixes for all affected requests. Verify the idle timing assumption
-against the actual hypothetical background start times at the affected releases for each arm.
-Count C as ineligible only where the physical layout test fails. Retain the original trace
-replay and report the cross-check separately. Do not reuse the 975-capacity trajectories.

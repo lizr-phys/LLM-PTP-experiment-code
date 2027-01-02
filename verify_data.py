@@ -12,6 +12,7 @@ from zipfile import ZipFile
 
 LEGACY_MANIFEST = "b774166def820a76acf7aec8df293dd465420cbf3810d4615ac10adc11de610d"
 MANIFEST = "8b4241764f4afcbb8d84e1990c3a3396f572925aec60411bb140a9db4e2d28e8"
+PAPER_MANIFEST = "4213062d3be55a69025f6480604117978f509ec1220a5fe2a2f23344adfd95aa"
 CORE = "LLM-PTP-data-core.zip"
 
 
@@ -28,7 +29,7 @@ def check_files(reader, core_only):
     with reader("manifest.csv") as stream:
         manifest = stream.read()
     version = hashlib.sha256(manifest).hexdigest()
-    require(version in {MANIFEST, LEGACY_MANIFEST}, "Unexpected data/manifest.csv")
+    require(version in {PAPER_MANIFEST, MANIFEST, LEGACY_MANIFEST}, "Unexpected data/manifest.csv")
     checked = 0
     index = {}
     for row in csv_rows(manifest):
@@ -50,7 +51,7 @@ def check_files(reader, core_only):
     for row in sources:
         require(index[row["path"]] == row["sha256"], row["original"])
     print(f"SHA-256: {checked} files checked, {len(sources)} historical input mappings")
-    return {sha: path for path, sha in index.items()}
+    return {sha: path for path, sha in index.items()}, version
 
 
 def close(a, b, name):
@@ -83,10 +84,49 @@ def check_timings(read):
     print(f"Paired comparisons: {len(scoring)} scoring rows, {len(sweep)} contention rows")
 
 
-def check_layout(read):
+def check_contention(read):
+    """Recompute Figure 3 from unrounded times and the first differing AS call."""
+    study = "09-ABC-contention-sweep"
+    summary, = (r for r in csv_rows(read(f"{study}/analysis/C-feedback.csv")) if r["peers"] == "12")
+    arms = {r["arm"]: r for r in csv_rows(read(f"{study}/analysis/arms.csv")) if r["peers"] == "12"}
+    fixed, remapped = arms["110"], arms["111"]
+    delta = 1000 * (float(remapped["decode_ms"]) - float(fixed["decode_ms"]))
+    wait = 1000 * (float(remapped["extra_link_ms"]) - float(fixed["extra_link_ms"]))
+    close(wait, summary["extra_link_wait_us"], "Link waiting (us)")
+    close(wait - delta, summary["non_congestion_time_saved_us"], "Other savings (us)")
+    close(-delta, summary["net_decode_saved_us"], "Net saving (us)")
+
+    traces = [csv_rows(read(f"{study}/results/p12-ABC{arm}/feedback.csv")) for arm in ("110", "111")]
+    require(all(len(t) == 32 * 12 for t in traces), "Incomplete 12-stream feedback")
+    changes = []
+    for a, b in zip(*traces, strict=True):
+        require((a["token"], a["layer"]) == (b["token"], b["layer"]), "Mismatched calls")
+        if a["resource"] != b["resource"]:
+            changes.append((a, b))
+    require(len(changes) == 10, "Unexpected number of device changes")
+    for arm, call in zip(("110", "111"), changes[0], strict=True):
+        close(float(arms[arm]["eta"]), summary["eta_cutoff"], "Switching threshold")
+        close(float(call["eta_before"]), summary[f"{arm}_eta_before"], "Feedback coefficient")
+        require(call["resource"] == summary[f"{arm}_resource"], "Device mismatch")
+        require(int(call["token"]) + 1 == int(summary["first_difference_step"]), "Step mismatch")
+        require(int(call["layer"]) + 1 == int(summary["first_difference_layer"]), "Layer mismatch")
+    print(f"Figure 3: {len(changes)} device changes, {wait:+.2f} {delta-wait:+.2f} = {delta:+.2f} us")
+
+
+def check_layout(read, paper):
     base = "10-k-write-distribution"
-    cases = csv_rows(read(f"{base}/analysis/cases.csv"))
     updates = 0
+    if paper:
+        run = "gpt2_small-b8-k1024-p512-1024-s88731"
+        steps = csv_rows(read(f"{base}/results/{run}/steps.csv"))
+        require(len(steps) == 512, "Incomplete Figure 2(b) append sequence")
+        for pos, row in enumerate(steps, 512):
+            require(int(row["pos"]) == pos and int(row["kv_len"]) == pos + 1, run)
+            require((row["writes"], row["channels"], row["peak_ch"]) == ("384", "4", "96"), run)
+        updates = len(steps)
+        cases = []
+    else:
+        cases = csv_rows(read(f"{base}/analysis/cases.csv"))
     for case in cases:
         end = int(case["last"]) + 1
         run = "{model}-b{batch}-k{capacity}-p{first}-{end}-s{seed}".format(end=end, **case)
@@ -100,7 +140,8 @@ def check_layout(read):
         updates += len(steps)
 
     samples = 0
-    for tag in ("G1024", "L1024", "L1536", "Lrepeat"):
+    tags = ("L1536", "Lrepeat") if paper else ("G1024", "L1024", "L1536", "Lrepeat")
+    for tag in tags:
         prefix = f"11-k-layout-growth/analysis/{tag}"
         channels = csv_rows(read(prefix + "-channels.csv"))
         curve = csv_rows(read(prefix + "-curve.csv"))
@@ -115,7 +156,7 @@ def check_layout(read):
 
 
 def verify(reader, core_only=False):
-    paths = check_files(reader, core_only)
+    paths, version = check_files(reader, core_only)
     # The earlier data archive used different names for two tables.
     previous = {
         "02-scheduler-convergence/results/convergence-504-AS-AV-endpoints.csv":
@@ -130,7 +171,9 @@ def verify(reader, core_only=False):
             return stream.read()
 
     check_timings(read)
-    check_layout(read)
+    if version != LEGACY_MANIFEST:
+        check_contention(read)
+    check_layout(read, version == PAPER_MANIFEST)
 
 
 def main():

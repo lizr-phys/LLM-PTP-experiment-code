@@ -1,9 +1,0 @@
-2026-12-15. Supplemental attribution added after counting trace shapes and inspecting idle placements
-but before viewing aggregate event results. Primary trace policy unchanged, hold ATU prior fixed for
-all A/B/C cells. For every admitted GPT-2 shape with resident K, collect the matched alternative DLA
-front end using identical input and holdout seeds and existing hardware. No resident tensors means
-a GPU-only path in all arms. Invoke the actual K eligibility check even on eligible batches with
-early completions. Under the 10ms policy there should be no eligible C migration for this GPT-2 mix.
-Stop and report missing cells if a migration would require extrapolation. Use no inferred C service
-cost for Llama2 where geometry differs; report that model for B only. Do not equate this workload
-estimate with native per-case contributions. Report both small support and absolute savings.

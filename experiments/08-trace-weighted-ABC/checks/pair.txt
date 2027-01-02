@@ -1,7 +1,0 @@
-Supplemental native cross-check targeted by shape support after inspecting original 10 ms buckets.
-Only (B=2, C=896, K=1024) has resident K for the supported GPT-2 population. Check the simulator's
-full-model idle trajectory there, without substituting the B=4, K=975 pressure trajectory.
-As in 06, A on, C fixed, original ATU prior seed 62024, independent pretrained GPU history 88731,
-32 steps, B0 and B1 identical reference, no exports, additionally charge the same inactive shadow table.
-Compare B on/off timings up to the actual per-request lengths. Report if a trace packet overlaps.
-Do not use this for end-to-end output accuracy, Llama2 or scenarios without native observations.

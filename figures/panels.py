@@ -35,14 +35,6 @@ SOURCES = {
         "bd69ac6052cad916eecf28242b6b1c97c7fa075174053de11caed3244fa6dc4f",
     ),
     "ingress": MECHANISMS / "evidence" / "atu-ingress-and-return" / "boundary-sensitivity.json",
-    "light_load": result_table(
-        MECHANISMS / "results", "B-paired-idle-and-4-peers.csv",
-        "c59879de4cd6fabed14966d9d10eda943e54d8da50eff28a0a8c5247e20de3bd",
-    ),
-    "heavy_load": result_table(
-        MECHANISMS / "results", "B-paired-16-peers.csv",
-        "46a1ff45aaf6916c751642996b43556d66c9cbd2a3c1aec02329c1ec16d7e2fb",
-    ),
     "remap": NATIVE / "verified-joint-prefix.json",
     "k_service": NATIVE / "c-direct-service-metrics.json",
     "k_fixed": NATIVE / "without-remapping" / "key-bank-events.csv",
@@ -60,14 +52,6 @@ def indexed(rows, *fields):
             raise ValueError(f"Duplicate input for {fields} = {key}")
         result[key] = row
     return result
-
-
-def link_pairs(data):
-    light = indexed(data["light_load"], "arm")
-    heavy = indexed(data["heavy_load"], "arm")
-    return [(0, 32, light["fixed-idle"], light["feedback-idle"]),
-            (4, 32, light["fixed-loaded"], light["feedback-loaded"]),
-            (16, 16, heavy["fixed-loaded"], heavy["feedback-loaded"])]
 
 
 def reduction(baseline, method):
@@ -196,23 +180,8 @@ def mechanism_breakdown(data):
         ax.set_xticks(range(3), ["128", "256", "512"])
         ax.set_xlabel("Context length")
 
-    b, c = axes[1]
-    panel(b, "b", "Feedback under link contention", "Decode reduction (%)")
-    load = link_pairs(data)
-    values = [reduction(off["decode_ms"], on["decode_ms"]) for _, _, off, on in load]
-    rects = bars(b, np.arange(3), values, PROPOSED, width=0.50)
-    tick_labels = []
-    for rect, (streams, steps, _, row) in zip(rects, load, strict=True):
-        first_gpu = f'step {row["first_gpu_step"]}' if row["first_gpu_step"] else "no switch"
-        tick_labels.append(f"{streams} streams\nR{steps}, {first_gpu}")
-        height = rect.get_height()
-        x = rect.get_x() + rect.get_width()/2
-        b.text(x, max(height, 0.0)+0.36, f"{height:+.3f}%", ha="center", fontsize=7.6)
-    tick_line(b, 0)
-    b.set_ylim(-1.0, 14)
-    b.set_xticks(range(3), tick_labels)
-    b.set_xlabel("Competing traffic")
-
+    # The lower left panel uses the paired contention sweep in draw.py.
+    c = axes[1, 1]
     commit, pairs = k_remap_pairs(data)
     panel(c, "c", f"K remapping (published at step {commit})", "Reduction vs. fixed (%)")
     rects = bars(c, np.arange(3), [reduction(*pair) for pair in pairs], PROPOSED, width=0.50)

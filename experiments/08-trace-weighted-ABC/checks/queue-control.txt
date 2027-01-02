@@ -1,8 +1,0 @@
-Post hoc sensitivity, after detecting substantial single-server waiting on Llama2 conversation.
-Partition each foreground stream AFTER the 10 ms batcher by release rank modulo 2 or 4.
-Replay each partition alone against the same unchanged background stream at original timestamps.
-Compute the pooled effect over the union of these separate hypothetical runs (one copy of each
-request). Do not sum their background work, interpret as cluster data, or change the main replay.
-For the unchanged main run, check against all original per-request timing rows and report how
-often decoding falls beyond observed background support. Also report the common in-window
-subset under both arms. Report waiting separately from decoding and exclude no negative pairs.

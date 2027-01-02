@@ -21,7 +21,7 @@ def check_c_feedback(n,front,remapped):
     def feedback(code):
         p=folder(n,code)
         if n in [0,16] and (K/'archive.json').exists():
-            p=Z.parent/('08-trace-weighted-ABC' if n==0 else '07-joint-ABC-ablation')/'results'/('ABC'+code)
+            p=Z.parent/('08-idle-control' if n==0 else '07-joint-ABC-ablation')/'results'/('ABC'+code)
         return read(p/'feedback.csv')
     a,b=feedback('110'),feedback('111')
     assert len(a)==len(b)==384

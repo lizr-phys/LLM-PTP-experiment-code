@@ -238,6 +238,62 @@ def motivation():
     return fig
 
 
+def contention():
+    """Figure 3 compares AB and ABC at the first change of device."""
+    rows = validation_rows("09-ABC-contention-sweep", "C-feedback")
+    row, = (r for r in rows if int(r["peers"]) == 12)
+    step, layer = int(row["first_difference_step"]), int(row["first_difference_layer"])
+    threshold = float(row["eta_cutoff"])
+    fixed, remapped = (float(row[f"{arm}_eta_before"]) for arm in ("110", "111"))
+    if not remapped < threshold <= fixed or (row["110_resource"], row["111_resource"]) != ("gpu", "pim"):
+        raise ValueError("Expected a GPU-to-PIM change at the first differing call")
+
+    # The archive reports savings. Panel (b) shows remapped time minus fixed time.
+    wait = float(row["extra_link_wait_us"])
+    other = -float(row["non_congestion_time_saved_us"])
+    delta = -float(row["net_decode_saved_us"])
+    np.testing.assert_allclose(wait + other, delta, rtol=0, atol=1e-9)
+
+    fig = plt.figure(figsize=(470 / 72, 286 / 72))
+    ax = fig.add_axes([0, 0, 1, 1], xlim=(0, 470), ylim=(286, 0))
+    ax.set_axis_off()
+    black, red = "#111111", "#c82525"
+
+    def label(x, y, text, *, bold=False, color=black, size=16, align="center"):
+        ax.text(x, y, text, ha=align, va="center", fontsize=size, color=color,
+                family="Helvetica", weight="bold" if bold else "normal")
+
+    cutoff_x = 215
+    label(cutoff_x, 14, f"Threshold {threshold:.4f}")
+    ax.plot([cutoff_x, cutoff_x], [26, 103], color=black, lw=1.6, ls=(0, (3, 2)))
+    for y, name, arm, eta, marker, color in (
+        (45, "Fixed", "110", fixed, "o", black),
+        (86, "Remapped", "111", remapped, "s", red),
+    ):
+        x = cutoff_x + (eta - threshold) * 32000
+        ax.plot([96, 413], [y, y], lw=1, color="#bebebe")
+        ax.plot(x, y, marker=marker, ms=10, mfc=color, mec=black, mew=1.4)
+        label(46, y, name)
+        label(x - 12, y - 14, f"{eta:.4f}", align="right", bold=True, color=color)
+        label(445, y, row[f"{arm}_resource"].upper(), bold=True, color=color)
+    label(235, 116, f"(a) Device choice at step {step}, layer {layer}", bold=True, size=17)
+
+    zero = 225
+    scale = 160 / max(abs(wait), abs(other), abs(delta))
+    ax.plot([zero, zero], [137, 253], lw=1.5, color=black)
+    for y, name, value, fill in (
+        (154, "Link waiting", wait, "#cccccc"),
+        (194, "Other costs", other, "white"),
+        (234, "Net change", delta, red),
+    ):
+        width = value * scale
+        ax.barh(y, width, left=zero, height=20, color=fill, edgecolor=black, linewidth=1.4)
+        label(54, y, name)
+        label(zero + max(width, 0) + 13, y, f"{value:+.2f}", align="left", bold=True)
+    label(235, 271, "(b) Decoding time: remapped minus fixed (µs)", bold=True, size=17)
+    return fig
+
+
 def horizontal():
     rows = archived.horizontal_rows(source_data("horizontal"))
     colors = (archived.WHITE, archived.GRAY, "#757575", archived.RED)
@@ -302,7 +358,6 @@ def feedback_sweep(ax):
     peers = [int(row["peers"]) for row in rows]
     assert peers == [0, 4, 8, 12, 13, 14, 16]
     assert all(int(row["AS_total"]) == 384 for row in rows)
-    ax.clear()
     archived.panel(ax, "b", "Decoding under link contention", "Latency reduction (%)")
     ax.set_title(ax.get_title(), pad=2.8)
     ax.set(xlim=(-0.7, 16.9), ylim=(-1.7, 11.8), xticks=peers,
@@ -329,7 +384,7 @@ def feedback_sweep(ax):
 
 def ablation():
     fig = archived.mechanism_breakdown(source_data(
-        "ingress", "light_load", "heavy_load", "remap", "k_service", "k_fixed", "k_remap",
+        "ingress", "remap", "k_service", "k_fixed", "k_remap",
     ))
     fig.set_size_inches(WIDE_PT / 72, 187 / 72)
     fig.texts[0].set(x=0.524, y=0.985, fontsize=TITLE_PT)
@@ -415,22 +470,24 @@ def convergence():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=HERE.parent / "build" / "plots")
-    parser.add_argument("--only", nargs="+", choices=("motivation", "horizontal",
+    parser.add_argument("--only", nargs="+", choices=("motivation", "contention", "horizontal",
                                                      "ablation", "convergence"))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     with plt.rc_context(STYLE):
         for name, draw in (
             ("motivation-layout-and-kv", motivation),
+            ("key-remapping-contention", contention),
             ("hbm2-system-comparison", horizontal),
             ("three-mechanism-ablation", ablation),
             ("scheduler-coefficient-convergence", convergence),
         ):
             if args.only and draw.__name__ not in args.only:
                 continue
-            fig = draw()
-            fig.savefig(args.output / (name + ".pdf"), metadata={"CreationDate": None})
-            plt.close(fig)
+            with plt.rc_context({"pdf.use14corefonts": draw is contention}):
+                fig = draw()
+                fig.savefig(args.output / (name + ".pdf"), metadata={"CreationDate": None})
+                plt.close(fig)
 
 
 if __name__ == "__main__":
